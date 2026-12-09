@@ -133,7 +133,7 @@ if (fs.existsSync(path.join(ROOT, 'events')))
 const gc = str(cfg.goatcounter).toLowerCase();
 if (gc && !/^[a-z0-9-]+$/.test(gc)) throw new Error('officers.yml: goatcounter should be just the site code, like apwann-chair');
 const analytics = gc
-  ? '<script>window.goatcounter={no_onload:true};window.GC_ON=1</script>\n<script data-goatcounter="https://' + gc + '.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
+  ? '<script>window.goatcounter={no_onload:true};window.GC_ON=1;window.GC_CODE="' + gc + '"</script>\n<script data-goatcounter="https://' + gc + '.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
   : '';
 const json = v => JSON.stringify(v).replace(/</g, '\\x3c');
 const pub = officers.map(({ vcard, ...o }) => o);

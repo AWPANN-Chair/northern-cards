@@ -59,10 +59,11 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .qpill{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:999px;padding:7px 14px;background:var(--chip);color:var(--chipfg);cursor:pointer}
 .qpill[aria-current="true"]{background:var(--navy);color:var(--bg)}
 .qhint{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+.views{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--muted)}
 .foot{margin:18px 4px 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (max-width:420px){h1{font-size:38px}}
 </style>
-<script>window.goatcounter={no_onload:true};window.GC_ON=1</script>
+<script>window.goatcounter={no_onload:true};window.GC_ON=1;window.GC_CODE="apwann-chair"</script>
 <script data-goatcounter="https://apwann-chair.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head><body>
 <div class="wrap">
@@ -108,8 +109,17 @@ function render(m){
    <div class="qtrack" id="qtrack" tabindex="0">${QS(m).map((q,i,a)=>`<figure class="qslide" aria-label="${i+1} of ${a.length}"><div class="tile"><img src="${q.src}" alt="${esc(q.alt)}"></div><h2>${q.h}</h2><p>${q.p}</p></figure>`).join('')}</div>
    <div class="qnav">${QS(m).map((q,i)=>`<button type="button" class="qpill" data-q="${i}" aria-current="${i?'false':'true'}">${q.tab}</button>`).join('')}</div>
    <p class="qhint">Swipe the code to see more</p>
-  </section></article>`;
+  </section>
+  <p class="views" id="views" hidden></p></article>`;
   wireQ();
+  showViews(m.slug);
+}
+function showViews(slug){
+  const el=$('#views');if(!window.GC_CODE||!el||!navigator.onLine)return;
+  fetch('https://'+window.GC_CODE+'.goatcounter.com/counter/'+encodeURIComponent('card/'+slug)+'.json')
+    .then(r=>r.ok?r.json():null)
+    .then(j=>{if(!j||!j.count||$('#views')!==el)return;el.textContent='Card viewed '+j.count+(j.count==='1'?' time':' times');el.hidden=false})
+    .catch(()=>{});
 }
 function gcal(e){const f=s=>s.replace(/[-:]/g,'').replace(/\.\d{3}/,'');return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.name)+'&dates='+f(e.start)+'/'+f(e.end)+'&location='+encodeURIComponent(e.where)+'&details='+encodeURIComponent('Register: '+e.url)}
 function showEvent(){
