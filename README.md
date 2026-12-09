@@ -7,7 +7,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - **Card web page:** the cards as one web page, with a tab for each officer, hosted on GitHub Pages. Officers open it on their phone and add it to the home screen. The source file is `index.html`.
 - **Card images (PNG):** one per officer, named `APWA_Card_First_Last.png`. These are a backup for anyone who cannot open the link.
 
-**Card web address:** https://rrice7423.github.io/northern-cards/
+**Card web address:** https://awpann-chair.github.io/northern-cards/
 
 ## What each card has
 
@@ -18,7 +18,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 
 ## Put your card on your phone's home screen
 
-1. Open your personal address in your phone's browser. It is the card address plus your name, for example `https://rrice7423.github.io/northern-cards/#kelly-dustin`.
+1. Open your personal address in your phone's browser. It is the card address plus your name, for example `https://awpann-chair.github.io/northern-cards/#kelly-dustin`.
 2. **iPhone (Safari):** tap Share, then Add to Home Screen, then Add.
 3. **Android (Chrome):** tap the three-dot menu, then Add to Home screen, then Add.
 4. Tap the new icon any time to pull up your card. Turn the screen brightness up when someone scans it.
