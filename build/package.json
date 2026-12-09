@@ -1,0 +1,16 @@
+{
+  "name": "northern-cards-build",
+  "private": true,
+  "type": "module",
+  "description": "Builds the APWA Northern Branch card page and images from officers.yml",
+  "scripts": {
+    "build": "node build.mjs && node render.mjs"
+  },
+  "dependencies": {
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "puppeteer": "^26.1.0",
+    "qrcode": "^1.5.4",
+    "yaml": "^2.9.1"
+  }
+}

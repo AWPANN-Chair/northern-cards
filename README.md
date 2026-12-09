@@ -43,6 +43,33 @@ Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`,
 - The Join the listserv code emails Randy for every card.
 - Phone-based business card apps such as Blinq and HiHello are an alternative if officers want Apple Wallet or Google Wallet cards. They do not include the listserv QR code.
 
+## Next branch event
+
+Below the card is a box with the next branch event from the Square Online site (https://apwa-northern-nevada.square.site), with **Register** and **Add to calendar** buttons. It updates by itself once a day. When an event is over, the box moves on to the next one, and it hides when nothing is scheduled. To add an event, create it in Square Online as usual.
+
+## Works without signal
+
+After a card has been opened once, it opens again with no internet connection (for example in a basement meeting room). If someone opens the page with no personal link, it shows the last card they viewed.
+
+## View counts
+
+Card views are counted with GoatCounter, without cookies or tracking of individuals. See the counts at https://apwann-chair.goatcounter.com. Each card shows up as `card/first-last`, and taps on Register and Add to calendar show up as `event/register` and `event/calendar`. These count visits to the web page. Scanning a QR code goes straight to the phone's contacts or email, so scans are not counted.
+
 ## Updating the cards
 
-To change a name, title, phone number, or email, or to add or remove an officer, send the change to Randy. He will update the web page and send new images. The address stays the same, so officers do not need to redo their home screen icons.
+All officer details are in **`officers.yml`**. To change a name, title, phone number, or email, or to add or remove an officer:
+
+1. On github.com, open `officers.yml` in this repository and click the pencil icon (or edit it in GitHub Desktop).
+2. Change the details and save (Commit changes).
+3. In a few minutes the web page, each officer's Save contact QR code, and the backup card images rebuild by themselves. Every QR code is checked before anything is published. Progress shows under the **Actions** tab.
+
+If something in `officers.yml` is wrong (for example a missing email), the rebuild stops and the Actions tab shows what to fix. The live cards don't change until it is fixed.
+
+The address stays the same, so officers do not need to redo their home screen icons.
+
+### How it works (for whoever maintains this)
+
+- `build/build.mjs` reads `officers.yml` and the Square events, and writes `index.html`, `sw.js`, `events.json`, and `events/*.ics`. Don't edit those generated files directly; edit `build/template.html` instead.
+- `build/render.mjs` screenshots `build/card-image.html` for each officer into `APWA_Card_*.png` and checks every QR code.
+- `.github/workflows/build-cards.yml` runs both on every change and daily. GitHub pauses scheduled runs after 60 days with no activity in the repository. If the event box stops updating, open Actions → Build cards → Enable workflow.
+- To run locally: `cd build && npm ci && node build.mjs && node render.mjs` (set `CHROME_PATH` to a Chrome or Edge executable).

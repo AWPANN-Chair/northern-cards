@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "randall-rice",
+    "name": "Randall Rice",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Rice;Randall;;;\r\nFN:Randall Rice\r\nORG:Redwood Materials\r\nTITLE:APWA Nevada Northern Branch Chair\r\nTEL;TYPE=WORK,VOICE:(775) 200-3912\r\nEMAIL;TYPE=WORK:Randy.Rice@RedwoodMaterials.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "kelly-dustin",
+    "name": "Kelly Dustin",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Dustin;Kelly;;;\r\nFN:Kelly Dustin\r\nORG:Geotechnical & Environmental Services\\, Inc.\r\nTITLE:APWA Nevada Northern Branch Treasurer\r\nTEL;TYPE=WORK,VOICE:(775) 471-9789\r\nEMAIL;TYPE=WORK:kelly.dustin@ges-west.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "rachel-cave",
+    "name": "Rachel Cave",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Cave;Rachel;;;\r\nFN:Rachel Cave\r\nORG:J-U-B Engineers\\, Inc.\r\nTITLE:APWA Nevada Northern Branch Secretary\r\nTEL;TYPE=WORK,VOICE:(775) 434-2128\r\nEMAIL;TYPE=WORK:rcave@jub.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "mike-wilhelm",
+    "name": "Mike Wilhelm",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Wilhelm;Mike;;;\r\nFN:Mike Wilhelm\r\nORG:J-U-B Engineers\\, Inc.\r\nTITLE:APWA Nevada Northern Branch Past-Chair\r\nTEL;TYPE=WORK,VOICE:(775) 852-1440\r\nEMAIL;TYPE=WORK:mwilhelm@jub.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "frankie-vigil",
+    "name": "Frankie Vigil",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Vigil;Frankie;;;\r\nFN:Frankie Vigil\r\nORG:Wilson Engineers\r\nTITLE:APWA Nevada Northern Branch 2nd Year Trustee\r\nEMAIL;TYPE=WORK:frankie.vigil@wilson-engineers.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "michon-reede",
+    "name": "Michon Reede",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Reede;Michon;;;\r\nFN:Michon Reede\r\nORG:Washoe County\r\nTITLE:APWA Nevada Northern Branch 1st Year Trustee\r\nTEL;TYPE=WORK,VOICE:(775) 328-2310\r\nEMAIL;TYPE=WORK:mreede@washoecounty.gov\r\nEND:VCARD"
+  },
+  {
+    "slug": "tanner-richardson",
+    "name": "Tanner Richardson",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Richardson;Tanner;;;\r\nFN:Tanner Richardson\r\nORG:CA Group\\, Inc.\r\nTITLE:APWA Nevada Northern Young Professional Chair\r\nTEL;TYPE=WORK,VOICE:(702) 994-6883\r\nEMAIL;TYPE=WORK:tanner.richardson@c-agroup.com\r\nEND:VCARD"
+  },
+  {
+    "slug": "launie-mcroberts",
+    "name": "Launie McRoberts",
+    "vcard": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:McRoberts;Launie;;;\r\nFN:Launie McRoberts\r\nORG:Construction Materials Engineering\\, Inc.\r\nTITLE:APWA Nevada Northern Young Professional Co-Chair\r\nTEL;TYPE=WORK,VOICE:(775) 378-3133\r\nEMAIL;TYPE=WORK:lmcroberts@cmenv.com\r\nEND:VCARD"
+  }
+]

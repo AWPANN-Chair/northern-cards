@@ -1,0 +1,83 @@
+# APWA Northern Branch digital business cards
+#
+# Edit this file to change the cards. When you save it on GitHub, the web page
+# and the backup card images rebuild by themselves in a few minutes.
+#
+# - Officers appear in this order, as tabs on the page.
+# - Leave a line as "" if it doesn't apply (for example no phone number).
+# - Each person's personal link is their name in lowercase with dashes,
+#   for example https://awpann-chair.github.io/northern-cards/#kelly-dustin
+
+term: "2026-2027"
+
+# Square Online site the "Next branch event" box reads luncheons from.
+events_site: "https://apwa-northern-nevada.square.site"
+
+# GoatCounter site code for card view counts (for example "apwa-nn").
+# Leave as "" to turn counting off.
+goatcounter: "apwann-chair"
+
+officers:
+  - name: "Randall Rice"
+    credentials: "PE"
+    role: "Branch Chair"
+    company: "Redwood Materials"
+    address: "2800 Lockheed Way, Carson City, NV 89706"
+    phone: "(775) 200-3912"
+    email: "Randy.Rice@RedwoodMaterials.com"
+
+  - name: "Kelly Dustin"
+    credentials: "PG, CEM"
+    role: "Branch Treasurer"
+    company: "Geotechnical & Environmental Services, Inc."
+    address: "5301 Longley Lane, Bldg. H, Ste 116, Reno, NV 89511"
+    phone: "(775) 471-9789"
+    email: "kelly.dustin@ges-west.com"
+
+  - name: "Rachel Cave"
+    credentials: "PE"
+    role: "Branch Secretary"
+    company: "J-U-B Engineers, Inc."
+    address: "5100 Neil Rd., Ste 500, Reno, NV 89502"
+    phone: "(775) 434-2128"
+    email: "rcave@jub.com"
+
+  - name: "Mike Wilhelm"
+    credentials: "PE"
+    role: "Branch Past-Chair"
+    company: "J-U-B Engineers, Inc."
+    address: "5190 Neil Road, Suite 500, Reno, NV 89502"
+    phone: "(775) 852-1440"
+    email: "mwilhelm@jub.com"
+
+  - name: "Frankie Vigil"
+    credentials: ""
+    role: "Branch 2nd Year Trustee"
+    company: "Wilson Engineers"
+    address: ""
+    phone: ""
+    email: "frankie.vigil@wilson-engineers.com"
+
+  - name: "Michon Reede"
+    credentials: "PE"
+    role: "Branch 1st Year Trustee"
+    company: "Washoe County"
+    address: "1001 E. 9th Street, Bldg A, Reno, NV 89512"
+    phone: "(775) 328-2310"
+    email: "mreede@washoecounty.gov"
+
+  - name: "Tanner Richardson"
+    credentials: "EI"
+    role: "Young Professional Chair"
+    company: "CA Group, Inc."
+    address: "8630 Technology Way, Suite C, Reno, NV 89521"
+    phone: "(702) 994-6883"
+    email: "tanner.richardson@c-agroup.com"
+
+  - name: "Launie McRoberts"
+    credentials: "PE"
+    role: "Young Professional Co-Chair"
+    company: "Construction Materials Engineering, Inc."
+    address: "300 Sierra Manor Drive, Suite 1, Reno, NV 89511"
+    phone: "(775) 378-3133"
+    email: "lmcroberts@cmenv.com"

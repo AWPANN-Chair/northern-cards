@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Layout of the backup card images (APWA_Card_*.png). build/render.mjs screenshots this page for each officer. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800&family=Barlow:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:540px;height:960px;overflow:hidden}
+body{background:#EEF1F6;color:#14233F;font-family:'Barlow',system-ui,sans-serif}
+.mast{background:#fff;height:130px;display:flex;align-items:center;justify-content:center;border-bottom:5px solid #0E8FB0}
+.mast img{width:280px}
+.card{background:#fff;border:1px solid #D5DCE8;border-radius:16px;margin:18px 20px 0;padding:20px 22px 22px}
+.role{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:#D9481F}
+h1{font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;font-size:44px;line-height:1;margin:6px 0 2px;color:#1B3A6B}
+.cred{color:#5A6882;font-size:15px;font-weight:500}
+.org{margin:8px 0 0;font-weight:700;font-size:16px}
+.addr{margin:1px 0 0;color:#5A6882;font-size:13.5px}
+.kv{display:flex;gap:22px;margin-top:10px}
+.k{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#5A6882;font-weight:700}
+.v{font-size:15px;font-weight:500;overflow-wrap:anywhere}
+.qmain{margin:16px auto 0;text-align:center}
+.tile{background:#fff;border:1px solid #D5DCE8;border-radius:12px;padding:7px;margin:0 auto}
+.tile img{display:block;width:100%}
+.qmain .tile{width:230px}
+.q h2{font-size:16px;margin:8px 0 0;font-weight:700;color:#1B3A6B}
+.q p{margin:1px 0 0;font-size:12px;color:#5A6882}
+.qrow{display:flex;gap:16px;justify-content:center;margin-top:12px;text-align:center}
+.qrow .q{width:230px}.qrow .tile{width:220px}
+</style></head><body><div id="r"></div><script>
+const M=/*OFFICERS*/[];const LOGO="../assets/logo.png";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const m=M.find(x=>x.slug===location.hash.slice(1))||M[0];
+const kv=[];if(m.tel)kv.push(['Phone',m.tel]);kv.push(['Email',m.email]);
+document.getElementById('r').innerHTML='<div class="mast"><img src="'+LOGO+'"></div><div class="card">'+
+'<div class="role">'+esc(m.role)+' · Northern Branch</div><h1>'+esc(m.name)+'</h1>'+(m.cred?'<div class="cred">'+esc(m.cred)+'</div>':'')+
+'<p class="org">'+esc(m.org)+'</p>'+(m.addr?'<p class="addr">'+esc(m.addr)+'</p>':'')+
+'<div class="kv">'+kv.map(r=>'<div><div class="k">'+r[0]+'</div><div class="v">'+esc(r[1])+'</div></div>').join('')+'</div>'+
+'<div class="q qmain"><div class="tile"><img src="'+m.vcf+'"></div><h2>Save contact</h2><p>Scan with your camera, tap Add Contact</p></div>'+
+'<div class="qrow"><div class="q"><div class="tile"><img src="../APWA_Northern_Nevada_QR.png"></div><h2>Join the listserv</h2><p>Scan to email Randy your request</p></div>'+
+'<div class="q"><div class="tile"><img src="../Sponsor_QR_NorthernBranch.png"></div><h2>Sponsor a luncheon</h2><p>Scan to email Frankie</p></div></div></div>';
+</script></body></html>

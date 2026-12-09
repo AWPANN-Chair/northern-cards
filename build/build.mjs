@@ -1,0 +1,153 @@
+// Builds index.html, sw.js, events.json and events/*.ics from officers.yml and Square Online.
+// Run: node build.mjs   (then node render.mjs for the backup card images)
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import YAML from 'yaml';
+import QRCode from 'qrcode';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const writeIfChanged = (p, s) => {
+  const f = path.join(ROOT, p);
+  if (fs.existsSync(f) && fs.readFileSync(f, 'utf8') === s) return false;
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  fs.writeFileSync(f, s);
+  console.log('wrote', p);
+  return true;
+};
+
+const cfg = YAML.parse(read('officers.yml'));
+const str = v => (v == null ? '' : String(v).trim());
+const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[\u{300}-\u{36f}]/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+if (!Array.isArray(cfg.officers) || !cfg.officers.length) throw new Error('officers.yml: no officers listed');
+
+const vesc = s => s.replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;');
+function vcard(o) {
+  const parts = o.name.split(/\s+/);
+  const last = parts.length > 1 ? parts.pop() : '';
+  const L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:' + vesc(last) + ';' + vesc(parts.join(' ')) + ';;;', 'FN:' + vesc(o.name)];
+  if (o.org) L.push('ORG:' + vesc(o.org));
+  L.push('TITLE:' + vesc('APWA Nevada Northern ' + o.role));
+  if (o.tel) L.push('TEL;TYPE=WORK,VOICE:' + o.tel);
+  L.push('EMAIL;TYPE=WORK:' + o.email);
+  L.push('END:VCARD');
+  return L.join('\r\n');
+}
+
+const seen = new Set();
+const officers = [];
+for (const [i, raw] of cfg.officers.entries()) {
+  const o = {
+    name: str(raw.name), cred: str(raw.credentials), role: str(raw.role), org: str(raw.company),
+    addr: str(raw.address), tel: str(raw.phone), email: str(raw.email),
+  };
+  for (const k of ['name', 'role', 'email']) if (!o[k]) throw new Error('officers.yml: officer #' + (i + 1) + ' is missing ' + k);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)) throw new Error('officers.yml: ' + o.name + ' has an email that does not look right: ' + o.email);
+  o.slug = slugify(o.name);
+  if (seen.has(o.slug)) throw new Error('officers.yml: two officers have the same name: ' + o.name);
+  seen.add(o.slug);
+  o.vcard = vcard(o);
+  const svg = await QRCode.toString(o.vcard, { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: '#1B3A6BFF', light: '#FFFFFFFF' } });
+  o.vcf = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+  officers.push(o);
+}
+
+// ---- events from Square Online ----
+function parseTime(t) {
+  const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(str(t));
+  if (!m) return null;
+  let h = +m[1] % 12; if (m[3].toUpperCase() === 'PM') h += 12;
+  return [h, +m[2]];
+}
+function zonedToUtc(date, [h, mi], tz) {
+  const [Y, M, D] = date.split('-').map(Number);
+  const want = Date.UTC(Y, M - 1, D, h, mi);
+  let guess = want;
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  for (let k = 0; k < 3; k++) {
+    const p = Object.fromEntries(fmt.formatToParts(new Date(guess)).map(x => [x.type, x.value]));
+    guess += want - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  }
+  return new Date(guess);
+}
+const icsDate = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsText = s => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+async function fetchEvents(site) {
+  const ua = { headers: { 'user-agent': 'Mozilla/5.0 (APWA Northern Branch cards builder)' } };
+  const home = await (await fetch(site, ua)).text();
+  const uid = (/user_id:\s*'(\d+)'/.exec(home) || [])[1];
+  const sid = (/site_id:\s*'(\d+)'/.exec(home) || [])[1];
+  if (!uid || !sid) throw new Error('could not find the Square site ids on ' + site);
+  const api = 'https://cdn5.editmysite.com/app/store/api/v28/editor/users/' + uid + '/sites/' + sid + '/products?page=1&per_page=100&include=event';
+  const res = await fetch(api, ua);
+  if (!res.ok) throw new Error('Square products API returned ' + res.status);
+  const j = await res.json();
+  const out = [];
+  for (const p of j.data || []) {
+    const ev = p.product_type_details || p.event;
+    if (p.product_type !== 'event' || p.visibility !== 'visible' || !ev || !ev.start_date) continue;
+    const tz = ev.timezone || 'America/Los_Angeles';
+    const st = parseTime(ev.start_time) || [0, 0];
+    const start = zonedToUtc(ev.start_date, st, tz);
+    const et = ev.has_no_end_time === '1' ? null : parseTime(ev.end_time);
+    const end = et ? zonedToUtc(ev.end_date || ev.start_date, et, tz) : new Date(start.getTime() + 3600e3);
+    const a = ev.address || {};
+    const where = [str(ev.location_name), str(a.street), str(a.city), [str(a.region_code), str(a.postal_code)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const link = str(p.site_link);
+    const url = /^https:\/\//.test(link) ? link : site.replace(/\/$/, '') + '/' + link.replace(/^\//, '');
+    const day = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(start);
+    const t = d => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
+    const id = str(p.id).replace(/[^A-Za-z0-9]/g, '');
+    if (!id) continue;
+    out.push({ id, name: str(p.name), start: start.toISOString(), end: end.toISOString(), when: day + ' · ' + t(start) + (et ? ' – ' + t(end) : ''), where, url, ics: 'events/' + id + '.ics' });
+  }
+  return out.sort((x, y) => x.start.localeCompare(y.start));
+}
+
+let events;
+try {
+  events = (await fetchEvents(str(cfg.events_site) || 'https://apwa-northern-nevada.square.site'))
+    .filter(e => Date.parse(e.end) > Date.now() - 86400e3).slice(0, 6);
+  console.log('events:', events.map(e => e.name).join(' | ') || '(none upcoming)');
+} catch (e) {
+  console.warn('WARNING: could not read events from Square, keeping the previous list:', e.message);
+  events = fs.existsSync(path.join(ROOT, 'events.json')) ? JSON.parse(read('events.json')) : [];
+}
+writeIfChanged('events.json', JSON.stringify(events, null, 2) + '\n');
+const keepIcs = new Set(events.map(e => e.id + '.ics'));
+for (const e of events) {
+  writeIfChanged('events/' + e.id + '.ics', [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//APWA Northern Branch//Cards//EN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + e.id + '@apwa-northern-nevada', 'DTSTAMP:' + icsDate(new Date(e.start)),
+    'DTSTART:' + icsDate(new Date(e.start)), 'DTEND:' + icsDate(new Date(e.end)),
+    'SUMMARY:' + icsText(e.name), 'LOCATION:' + icsText(e.where), 'URL:' + e.url,
+    'DESCRIPTION:' + icsText('Register: ' + e.url), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n'));
+}
+if (fs.existsSync(path.join(ROOT, 'events')))
+  for (const f of fs.readdirSync(path.join(ROOT, 'events'))) if (!keepIcs.has(f)) { fs.unlinkSync(path.join(ROOT, 'events', f)); console.log('removed events/' + f); }
+
+// ---- page ----
+const gc = str(cfg.goatcounter).toLowerCase();
+if (gc && !/^[a-z0-9-]+$/.test(gc)) throw new Error('officers.yml: goatcounter should be just the site code, like apwann-chair');
+const analytics = gc
+  ? '<script>window.goatcounter={no_onload:true};window.GC_ON=1</script>\n<script data-goatcounter="https://' + gc + '.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
+  : '';
+const json = v => JSON.stringify(v).replace(/</g, '\\x3c');
+const pub = officers.map(({ vcard, ...o }) => o);
+const page = read('build/template.html')
+  .replace('{{ANALYTICS}}', () => analytics)
+  .replace('{{TERM}}', () => str(cfg.term).replace(/[<&]/g, ''))
+  .replace('/*OFFICERS*/[]', () => json(pub))
+  .replace('/*EVENTS*/[]', () => json(events));
+writeIfChanged('index.html', page);
+writeIfChanged('build/card-image.out.html', read('build/card-image.html').replace('/*OFFICERS*/[]', () => json(pub)));
+writeIfChanged('build/officers.out.json', JSON.stringify(officers.map(o => ({ slug: o.slug, name: o.name, vcard: o.vcard })), null, 2) + '\n');
+
+// ---- offline service worker ----
+const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
+const version = crypto.createHash('sha256').update(page).update(read('build/sw.template.js')).digest('hex').slice(0, 12);
+writeIfChanged('sw.js', read('build/sw.template.js').replace('__VERSION__', version).replace('/*CORE*/[]', JSON.stringify(core)));
+console.log('build done:', officers.length, 'officers,', events.length, 'events');
