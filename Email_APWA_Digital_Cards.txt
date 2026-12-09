@@ -26,6 +26,7 @@ WHAT IS ON YOUR CARD
 - Call and Email buttons, each with a Copy button
 - A "Save contact" QR code. The other person scans it with their camera and taps Add Contact.
 - A "Join the listserv" QR code. Scanning it opens an email to Randy asking to join the Northern Nevada Branch listserv. The sender replaces "[INSERT NAME]" with their name and sends it.
+- A "Sponsor a luncheon" QR code. Scanning it opens an email to Frankie asking about sponsoring an APWA monthly luncheon.
 
 TIPS FOR SCANNING
 - Hold the camera 6 to 12 inches from the code, in good light.

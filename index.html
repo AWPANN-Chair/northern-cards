@@ -45,6 +45,9 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .qr img{display:block;width:100%;height:auto}
 .qr h2{font-size:14px;margin:10px 0 2px;font-weight:600}
 .qr p{margin:0;font-size:12.5px;color:var(--muted)}
+.qrs.one{grid-template-columns:1fr;justify-items:center;margin-top:18px}
+.qrs.one .qr{width:calc(50% - 7px)}
+@media (max-width:420px){.qrs.one .qr{width:100%}}
 .foot{margin:18px 4px 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (max-width:420px){.qrs{grid-template-columns:1fr}h1{font-size:38px}}
 </style>
@@ -74,6 +77,9 @@ function render(m){
   <div class="qrs">
    <div class="qr"><div class="tile"><img src="${m.vcf}" alt="QR code that saves ${esc(m.name)} to contacts"></div><h2>Save contact</h2><p>Scan with the phone camera, then tap Add Contact.</p></div>
    <div class="qr"><div class="tile"><img src="${LISTQR}" alt="QR code to join the Northern Nevada Branch listserv"></div><h2>Join the listserv</h2><p>Scan to open a pre-written email to Randy.</p></div>
+  </div>
+  <div class="qrs one">
+   <div class="qr"><div class="tile"><img src="Sponsor_QR_NorthernBranch.png" alt="QR code to ask about sponsoring an APWA monthly luncheon"></div><h2>Sponsor a luncheon</h2><p>Scan to email Frankie about sponsoring an APWA monthly luncheon.</p></div>
   </div></article>`;
   
 }
