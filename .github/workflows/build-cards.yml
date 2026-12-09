@@ -15,6 +15,11 @@ on:
   schedule:
     - cron: "17 13 * * *"   # every day around 5-6 AM Pacific
   workflow_dispatch:
+    inputs:
+      force:
+        description: Re-render the card images even if nothing changed
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,8 +32,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -43,7 +48,7 @@ jobs:
         run: node build.mjs
         working-directory: build
       - name: Build card images
-        run: node render.mjs
+        run: node render.mjs ${{ inputs.force && '--force' || '' }}
         working-directory: build
       - name: Save changes
         run: |
