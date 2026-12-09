@@ -39,17 +39,20 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .row .v{font-weight:500;overflow-wrap:anywhere;min-width:0}
 .row .t{flex:1;min-width:0}
 .act,button.copy{flex:none;font:inherit;font-size:13px;font-weight:600;border-radius:8px;border:1px solid var(--navy);background:transparent;color:var(--navy);padding:6px 10px;text-decoration:none;cursor:pointer}
-.qrs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
-.qr{text-align:center;min-width:0}
-.qr .tile{background:#fff;border-radius:12px;padding:8px;border:1px solid var(--line)}
-.qr img{display:block;width:100%;height:auto}
-.qr h2{font-size:14px;margin:10px 0 2px;font-weight:600}
-.qr p{margin:0;font-size:12.5px;color:var(--muted)}
-.qrs.one{grid-template-columns:1fr;justify-items:center;margin-top:18px}
-.qrs.one .qr{width:calc(50% - 7px)}
-@media (max-width:420px){.qrs.one .qr{width:100%}}
+.qtrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin-top:22px;overscroll-behavior-x:contain;border-radius:14px}
+.qtrack::-webkit-scrollbar{display:none}
+.qtrack:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.qslide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;text-align:center;margin:0;padding:2px 6px}
+.qslide .tile{background:#fff;border-radius:14px;padding:10px;border:1px solid var(--line);width:min(100%,300px);margin:0 auto}
+.qslide img{display:block;width:100%;height:auto}
+.qslide h2{font-size:18px;margin:12px 0 2px;font-weight:600}
+.qslide p{margin:0 auto;font-size:13.5px;color:var(--muted);max-width:32ch}
+.qnav{display:flex;justify-content:center;gap:8px;margin-top:16px}
+.qpill{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:999px;padding:7px 14px;background:var(--chip);color:var(--chipfg);cursor:pointer}
+.qpill[aria-current="true"]{background:var(--navy);color:var(--bg)}
+.qhint{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted)}
 .foot{margin:18px 4px 0;font-size:12.5px;color:var(--muted);text-align:center}
-@media (max-width:420px){.qrs{grid-template-columns:1fr}h1{font-size:38px}}
+@media (max-width:420px){h1{font-size:38px}}
 </style>
 </head><body>
 <div class="wrap">
@@ -64,6 +67,16 @@ const LISTQR="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAoAAAAKACAIAAACDr150
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function cur(){const h=location.hash.slice(1);return M.find(m=>m.slug===h)||M[0]}
+function QS(m){return[
+  {tab:'Contact',src:m.vcf,alt:'QR code that saves '+m.name+' to contacts',h:'Save contact',p:'Scan with the phone camera, then tap Add Contact.'},
+  {tab:'Listserv',src:LISTQR,alt:'QR code to join the Northern Nevada Branch listserv',h:'Join the listserv',p:'Scan to open a pre-written email to Randy.'},
+  {tab:'Sponsor',src:'Sponsor_QR_NorthernBranch.png',alt:'QR code to ask about sponsoring an APWA monthly luncheon',h:'Sponsor a luncheon',p:'Scan to email Frankie about sponsoring an APWA monthly luncheon.'}]}
+function wireQ(){const t=$('#qtrack');if(!t)return;const pills=[...document.querySelectorAll('.qpill')];
+  const mark=()=>{const i=Math.round(t.scrollLeft/t.clientWidth);pills.forEach((p,j)=>p.setAttribute('aria-current',j===i?'true':'false'))};
+  t.addEventListener('scroll',mark,{passive:true});
+  pills.forEach(p=>p.addEventListener('click',()=>t.scrollTo({left:+p.dataset.q*t.clientWidth,behavior:'smooth'})));
+  t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();t.scrollBy({left:(e.key==='ArrowRight'?1:-1)*t.clientWidth,behavior:'smooth'})}});
+}
 function render(m){
   $('#tabs').innerHTML=M.map(x=>`<a href="#${x.slug}" data-s="${x.slug}" ${x.slug===m.slug?'aria-current="true"':''}>${esc(x.name.split(' ')[0])} ${esc(x.name.split(' ').slice(-1)[0][0])}.</a>`).join('');
   const rows=[];
@@ -74,20 +87,18 @@ function render(m){
   <h1>${esc(m.name)}</h1>${m.cred?`<div class="cred">${esc(m.cred)}</div>`:''}
   <p class="org">${esc(m.org)}</p>${m.addr?`<p class="addr">${esc(m.addr)}</p>`:''}
   <div class="rows">${rows.map(r=>`<div class="row"><div class="t"><div class="k">${r[0]}</div><div class="v">${esc(r[1])}</div></div><a class="act" href="${esc(r[2])}">${r[3]}</a><button class="copy" type="button" data-c="${esc(r[1])}">Copy</button></div>`).join('')}</div>
-  <div class="qrs">
-   <div class="qr"><div class="tile"><img src="${m.vcf}" alt="QR code that saves ${esc(m.name)} to contacts"></div><h2>Save contact</h2><p>Scan with the phone camera, then tap Add Contact.</p></div>
-   <div class="qr"><div class="tile"><img src="${LISTQR}" alt="QR code to join the Northern Nevada Branch listserv"></div><h2>Join the listserv</h2><p>Scan to open a pre-written email to Randy.</p></div>
-  </div>
-  <div class="qrs one">
-   <div class="qr"><div class="tile"><img src="Sponsor_QR_NorthernBranch.png" alt="QR code to ask about sponsoring an APWA monthly luncheon"></div><h2>Sponsor a luncheon</h2><p>Scan to email Frankie about sponsoring an APWA monthly luncheon.</p></div>
-  </div></article>`;
+  <section class="qrc" aria-label="Scan codes">
+   <div class="qtrack" id="qtrack" tabindex="0">${QS(m).map((q,i,a)=>`<figure class="qslide" aria-label="${i+1} of ${a.length}"><div class="tile"><img src="${q.src}" alt="${esc(q.alt)}"></div><h2>${q.h}</h2><p>${q.p}</p></figure>`).join('')}</div>
+   <div class="qnav">${QS(m).map((q,i)=>`<button type="button" class="qpill" data-q="${i}" aria-current="${i?'false':'true'}">${q.tab}</button>`).join('')}</div>
+   <p class="qhint">Swipe the code to see more</p>
+  </section></article>`;
   
 }
-function go(){render(cur())}
+function go(){render(cur());wireQ()}
 addEventListener('hashchange',go);
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[data-s]');
-  if(a){e.preventDefault();try{history.replaceState(null,'','#'+a.dataset.s)}catch(_){}render(M.find(m=>m.slug===a.dataset.s));return}
+  if(a){e.preventDefault();try{history.replaceState(null,'','#'+a.dataset.s)}catch(_){}render(M.find(m=>m.slug===a.dataset.s));wireQ();return}
   const b=e.target.closest('button.copy');
   if(b){const t=b.dataset.c;const done=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1400)};
    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done).catch(()=>{const r=document.createRange();r.selectNodeContents(b.closest('.row').querySelector('.v'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'})}

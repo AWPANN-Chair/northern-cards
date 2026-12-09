@@ -15,7 +15,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - Call and Email buttons, each with a Copy button. If a button does nothing on your device, use Copy.
 - **Save contact** QR code: the other person scans it with their phone camera and taps Add Contact.
 - **Join the listserv** QR code: scanning it opens an email to Randy asking to join the Northern Nevada Branch listserv. The message starts with "Name: [INSERT NAME]". The sender replaces that with their name and sends it.
-- **Sponsor a luncheon** QR code (below the other two): scanning it opens an email to Frankie Vigil asking about sponsoring an APWA monthly luncheon, with blanks for name, company, and phone. The image is `Sponsor_QR_NorthernBranch.png`.
+- **Sponsor a luncheon** QR code: scanning it opens an email to Frankie Vigil asking about sponsoring an APWA monthly luncheon, with blanks for name, company, and phone. The image is `Sponsor_QR_NorthernBranch.png`.
 
 ## Put your card on your phone's home screen
 
@@ -29,6 +29,8 @@ If the icon opens the first officer's card instead of yours, tap your name at th
 Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`, `#frankie-vigil`, `#michon-reede`, `#tanner-richardson`, `#launie-mcroberts`.
 
 ## Using the QR codes
+
+- The card shows one code at a time, starting with **Save contact**. Swipe the code left or right, or tap **Contact**, **Listserv**, or **Sponsor** under it, to switch codes.
 
 - Hold the phone camera 6 to 12 inches from the code, in good light.
 - To share your contact, let the other person scan the **Save contact** code.
