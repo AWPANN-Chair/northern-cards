@@ -169,7 +169,7 @@ function showEvent(){
 }
 
 // ---- Attendees tab (board only; the list is encrypted with the board passphrase) ----
-const CK_URL="";
+const CK_URL="https://script.google.com/macros/s/AKfycbxat5gHLB3MlUqsLBQRv3sLnTLWgJUDdQDBLuCuaYKy0u9A97d1Hk0vCRt1d2CD1jM/exec";
 let ATT=null,CKEY=null,SH={ev:null,checks:{},status:''},POLL=null;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}
