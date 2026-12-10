@@ -59,7 +59,8 @@ export function makeServices(ss, opts = {}) {
       id, name, trashed: false, ...extra,
       getId: () => id, getName: () => f.name, getUrl: () => 'https://drive.google.com/file/d/' + id + '/view',
       setTrashed(t) { f.trashed = t; if (t) log.trashed.push(f.name); return f; },
-      getBlob: () => blob(f.name, f.data), getAs: () => blob(f.name + '.pdf', 'PDF of ' + f.text()),
+      getBlob: () => blob(f.name, f.data),
+      setName(x) { f.name = x; return f; }, getAs: () => blob(f.name + '.pdf', 'PDF of ' + f.text()),
       makeCopy(nm, folder) { const c = file(nm, { text: f.text }); docsById[c.id] = new FakeDoc(docsById[id].text); c.text = () => docsById[c.id].text; files[c.id] = c; return c; },
       moveTo() { return f; },
       text: () => '',
@@ -94,6 +95,8 @@ export function makeServices(ss, opts = {}) {
     const fo = {
       id, name, sub: [], getId: () => id, getName: () => name, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
       createFile(b) { const f = file(b.getName(), { data: b.data }); log.files.push({ folder: name, name: f.name, data: b.data }); files[f.id] = f; return f; },
+      files: [],
+      getFilesByName(nm) { const hit = fo.files.filter(f => f.getName() === nm); let i = 0; return { hasNext: () => i < hit.length, next: () => hit[i++] }; },
       getFoldersByName(nm) { const hit = fo.sub.filter(s => s.name === nm); let i = 0; return { hasNext: () => i < hit.length, next: () => hit[i++] }; },
       createFolder(nm) { const s = folder(nm); fo.sub.push(s); log.folders.push(nm); return s; },
     };
@@ -130,7 +133,26 @@ export function makeServices(ss, opts = {}) {
       getFolderById: id => { if (!folders[id]) throw new Error('no folder ' + id); return folders[id]; },
       createFolder: nm => folder(nm),
     },
-    DocumentApp: { openById: id => docsById[id], create: nm => { const f = file(nm); docsById[f.id] = new FakeDoc(''); files[f.id] = f; log.docs.push(nm); return { getId: () => f.id, getBody: () => ({}) }; } },
+    DocumentApp: {
+      HorizontalAlignment: { CENTER: 'center' },
+      openById: id => docsById[id],
+      create: nm => {
+        const f = file(nm); docsById[f.id] = new FakeDoc(''); files[f.id] = f;
+        const doc = { name: nm, paras: [], page: {} };
+        log.docs.push(doc);
+        const para = text => {
+          const p = { text, images: [], size: null };
+          const chain = new Proxy({}, { get: (t, k) => k === 'appendInlineImage' ? (blob => { const img = { blob, w: 1704, h: 653, getWidth() { return this.w; }, getHeight() { return this.h; }, setWidth(v) { this.w = v; return this; }, setHeight(v) { this.h = v; return this; } }; p.images.push(img); return img; })
+            : k === 'editAsText' ? (() => ({ setFontFamily() { return this; }, setFontSize(n) { p.size = n; return this; }, setForegroundColor() { return this; }, setBold() { return this; } }))
+            : () => chain });
+          doc.paras.push(p);
+          return chain;
+        };
+        const first = para('');
+        const body = new Proxy({}, { get: (t, k) => k === 'getParagraphs' ? () => [first] : k === 'appendParagraph' ? para : (v => { doc.page[k] = v; return body; }) });
+        return { getId: () => f.id, getBody: () => body, saveAndClose() {} };
+      },
+    },
     GmailApp: {
       createDraft(to, subject, body, o) { log.drafts.push({ to, subject, body, o }); return { getId: () => 'd' + log.drafts.length }; },
       sendEmail(...a) { log.sent.push(a); },
@@ -141,6 +163,7 @@ export function makeServices(ss, opts = {}) {
         log.fetched = url;
         if (opts.details === 'fail') throw new Error('network');
         const ok = opts.details !== undefined;
+        if (/logo\.png$/.test(url)) return { getResponseCode: () => 200, getBlob: () => blob('logo.png', 'LOGO') };
         return { getResponseCode: () => (ok ? 200 : 404), getContentText: () => JSON.stringify(opts.details || []) };
       },
     },
@@ -148,7 +171,8 @@ export function makeServices(ss, opts = {}) {
     Session: { getScriptTimeZone: () => 'America/Los_Angeles' },
     console,
   };
-  return { g, log, tpl, root, files, folders };
+  const addFile = (fo, name, data) => { const f = file(name, { data }); fo.files.push(f); files[f.id] = f; return f; };
+  return { g, log, tpl, root, files, folders, addFile };
 }
 
 export function loadGs(names, globals) {
