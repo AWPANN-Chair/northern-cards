@@ -19,7 +19,7 @@ goatcounter: "apwann-chair"
 
 # Google Apps Script web app that shares check-ins between phones in the Attendees tab
 # (the chapter's check-in Google Sheet). Leave as "" for check-ins saved on each phone only.
-checkin_url: ""
+checkin_url: "https://script.google.com/macros/s/AKfycbxat5gHLB3MlUqsLBQRv3sLnTLWgJUDdQDBLuCuaYKy0u9A97d1Hk0vCRt1d2CD1jM/exec"
 
 officers:
   - name: "Randall Rice"
