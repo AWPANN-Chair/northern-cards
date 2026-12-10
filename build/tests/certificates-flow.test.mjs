@@ -305,6 +305,49 @@ test('a deleted or cleared header row on Certificates / PDH Settings is put back
   assert.equal(x.certs().length, 6);
 });
 
+const SQUARE = [
+  { id: 'EV2', name: 'December Luncheon', date: '2026-12-17', where: '3800 S. Virginia St., Reno, NV 89502', topic: 'Water Scarcity', speaker: 'Doa Ross, PE', pdh: null },
+];
+
+test('one step: Make adds a new event with check-ins (details from Square) and makes its certificates', () => {
+  const w = world({ details: SQUARE });
+  w.gs.certNow_ = () => new Date('2026-12-18T20:00:00Z');
+  w.gs.certMake_(true);
+  const confirm = w.log.alerts.find(a => /^Make about/.test(a));
+  assert.match(confirm, /December Luncheon \(2026-12-17\): 3 checked in\. Topic: Water Scarcity\. Speaker: Doa Ross, PE\. PDH: 1\.0/);
+  assert.match(confirm, /Not added \(no topic on Square yet\): November Luncheon/);
+  const rows = w.certs().slice(1);
+  assert.deepEqual(rows.map(r => r[C.Name]), ['Ann Lee', 'Pat Ray', 'Sam Cho', 'Bo Diaz', 'Dee Nomail']);
+  assert.ok(rows.every(r => r[C.Topic] === 'Water Scarcity' && r[C.PDH] === 1 && r[C.Location] === '3800 S. Virginia St., Reno, NV 89502'));
+  assert.ok(rows.every(r => r[C.Status]), 'all made in the same run');
+  assert.equal(w.log.drafts.length, 4, 'Dee has no email');
+});
+
+test('one step: an event already on the tab is not re-added (deleted people stay deleted); old events are ignored', () => {
+  const w = world({ details: SQUARE });
+  w.gs.certNow_ = () => new Date('2026-12-18T20:00:00Z');
+  w.gs.certPrepare(form);
+  w.certs().splice(3, 1);                       // chair deletes Sam
+  w.certs().forEach((r, i) => { if (i) r[C.Status] = 'Gmail draft saved'; });
+  w.gs.certMake_(true);
+  assert.match(w.log.alerts.at(-1), /Nothing to make/);
+  assert.match(w.log.alerts.at(-1), /November Luncheon/);
+  assert.ok(!w.certs().some(r => r[C.Name] === 'Sam Cho'));
+  const later = world({ details: [...SQUARE, { id: 'EV1', topic: 'Old topic', date: '2026-11-19' }] });
+  later.gs.certNow_ = () => new Date('2027-03-01T20:00:00Z');   // both events long past
+  later.gs.certMake_(true);
+  assert.match(later.log.alerts.at(-1), /Nothing to make/);
+  assert.equal(later.certs().length, 1);
+});
+
+test('one step: answering No adds nothing', () => {
+  const w = world({ details: SQUARE, answer: 'NO' });
+  w.gs.certNow_ = () => new Date('2026-12-18T20:00:00Z');
+  w.gs.certMake_(true);
+  assert.equal(w.certs().length, 1);
+  assert.equal(w.log.files.length, 0);
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();

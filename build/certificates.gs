@@ -473,19 +473,70 @@ function certPrepare(f) {
 function certMakeWithDrafts() { certMake_(true); }
 function certMakePdfOnly() { certMake_(false); }
 
+// Events with check-ins in the last CERT_AUTO_DAYS days that have no rows on the Certificates tab yet.
+// Make adds these by itself (details from Square), so a normal luncheon needs no Prepare step. Events already on
+// the tab are left alone, so people deleted there stay deleted. Events with no topic on Square need Prepare.
+const CERT_AUTO_DAYS = 45;
+function certNow_() { return new Date(); }
+
+function certAutoEvents_(s) {
+  const prepared = {};
+  const v = certTab_(CERT_TAB, CERT_HEAD).getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) prepared[String(v[i][CERT_C['Event ID']])] = true;
+  const since = certDay_(new Date(certNow_().getTime() - CERT_AUTO_DAYS * 86400000));
+  const fresh = certEventsFromChecks_(certValues_('Check-ins')).filter(function (e) { return !prepared[e.id] && e.date >= since; });
+  if (!fresh.length) return { ready: [], needTopic: [] };
+  const details = certDetails_();
+  const out = { ready: [], needTopic: [] };
+  fresh.forEach(function (e) {
+    const d = details[e.id] || {};
+    const form = {
+      eventId: e.id, eventName: e.name, topic: d.topic || '', speaker: d.speaker || '',
+      pdh: d.pdh > 0 ? d.pdh : (Number(s['Default PDH']) || 1),
+      date: /^\d{4}-\d{2}-\d{2}$/.test(d.date || '') ? d.date : e.date,
+      location: d.where || s['Default location'] || '',
+    };
+    (form.topic ? out.ready : out.needTopic).push({ event: e, form: form });
+  });
+  return out;
+}
+
+function certTodo_(v) {
+  const todo = [];
+  for (let i = 1; i < v.length; i++) if (!String(v[i][CERT_C['Status']] || '').trim() && String(v[i][CERT_C['Name']] || '').trim()) todo.push(i);
+  return todo;
+}
+
 function certMake_(drafts) {
   const ui = SpreadsheetApp.getUi();
   const s = certSettings_();
   const tplId = certIdOf_(s['Template document']), rootId = certIdOf_(s['Certificates folder']);
   if (!tplId || !rootId) { ui.alert('Run APWA PDH > Set up certificates first.'); return; }
   const sh = certTab_(CERT_TAB, CERT_HEAD);
-  const v = sh.getDataRange().getValues();
-  const todo = [];
-  for (let i = 1; i < v.length; i++) if (!String(v[i][CERT_C['Status']] || '').trim() && String(v[i][CERT_C['Name']] || '').trim()) todo.push(i);
-  if (!todo.length) { ui.alert('Nothing to make', 'Every row on the Certificates tab already has a Status. To redo one, clear its Status cell.', ui.ButtonSet.OK); return; }
-  const go = ui.alert('Make ' + todo.length + ' certificate' + (todo.length === 1 ? '' : 's') + (drafts ? ' and Gmail drafts' : '') + '?',
-    drafts ? 'Drafts are saved in this Google account\'s Gmail. Nothing is sent.' : 'PDFs only, saved to Drive. No email.', ui.ButtonSet.YES_NO);
+  const auto = certAutoEvents_(s);
+  const needTopicMsg = auto.needTopic.length ? '\n\nNot added (no topic on Square yet): ' + auto.needTopic.map(function (a) { return a.event.name; }).join(', ') +
+    '. Use APWA PDH > Prepare certificates for an event... to enter the topic.' : '';
+  let v = sh.getDataRange().getValues();
+  let todo = certTodo_(v);
+  if (!todo.length && !auto.ready.length) {
+    ui.alert('Nothing to make', 'Every row on the Certificates tab already has a Status, and there is no new event with check-ins to add. To redo a row, clear its Status cell.' + needTopicMsg, ui.ButtonSet.OK);
+    return;
+  }
+  const addCount = auto.ready.reduce(function (n, a) { return n + a.event.count; }, 0);
+  const addMsg = auto.ready.map(function (a) {
+    return '- ' + a.event.name + ' (' + a.form.date + '): ' + a.event.count + ' checked in. Topic: ' + a.form.topic + (a.form.speaker ? '. Speaker: ' + a.form.speaker : '') + '. PDH: ' + certFmtPdh_(a.form.pdh);
+  }).join('\n');
+  const total = todo.length + addCount;
+  const go = ui.alert('Make about ' + total + ' certificate' + (total === 1 ? '' : 's') + (drafts ? ' and Gmail drafts' : '') + '?',
+    (addMsg ? 'Adding from check-ins, with details from Square:\n' + addMsg + '\n\n' : '') +
+    (todo.length ? todo.length + ' row' + (todo.length === 1 ? '' : 's') + ' already on the Certificates tab without a Status.\n\n' : '') +
+    (drafts ? 'Drafts are saved in this Google account\'s Gmail. Nothing is sent.' : 'PDFs only, saved to Drive. No email.') + needTopicMsg, ui.ButtonSet.YES_NO);
   if (go !== ui.Button.YES) return;
+  const prepNotes = [];
+  auto.ready.forEach(function (a) {
+    try { certPrepare(a.form); } catch (e) { prepNotes.push(a.event.name + ': ' + (e && e.message || e)); }
+  });
+  if (auto.ready.length) { v = sh.getDataRange().getValues(); todo = certTodo_(v); }
   const refreshed = certRefreshBlanks_(sh, v, todo);
   const root = DriveApp.getFolderById(rootId);
   const ids = v.slice(1).map(function (r) { return String(r[CERT_C['Cert ID']] || ''); });
@@ -526,6 +577,7 @@ function certMake_(drafts) {
     (drafted && gsig === null ? '\n\nYour Gmail signature was not added: in Apps Script, click + next to Services, choose Gmail API, click Add, then save. Drafts made from then on get it.' : '') +
     (drafted && gsig === '' ? '\n\nThis Gmail account has no signature set (Gmail > Settings > See all settings > Signature), so none was added.' : '') +
     (left ? '\n\n' + left + ' still to do: this run reached the time limit. Choose the same menu item again to continue.' : '') +
+    (prepNotes.length ? '\n\nCould not add: ' + prepNotes.join('; ') : '') +
     (problems.length ? '\n\nSkipped:\n' + problems.join('\n') + '\n\nFix those rows and run it again; finished rows are not redone.' : ''),
     ui.ButtonSet.OK);
 }
