@@ -111,7 +111,7 @@ function remembered(){try{return localStorage.getItem('apwa-card')}catch(_){retu
 function cur(){const h=location.hash.slice(1)||remembered();return M.find(m=>m.slug===h)||M[0]}
 function QS(m){return[
   {tab:'Contact',src:m.vcf,alt:'QR code that saves '+m.name+' to contacts',h:'Save contact',p:'Scan with the phone camera, then tap Add Contact.'},
-  {tab:'Listserv',src:LISTQR,alt:'QR code to join the Northern Nevada Branch listserv',h:'Join the listserv',p:'Scan to open a pre-written email to Randy.'},
+  {tab:'Listserv',src:LISTQR,alt:'QR code to join the Northern Nevada Branch listserv',h:'Join the listserv',p:'Scan to open a pre-written email to the Branch Chair.'},
   {tab:'Sponsor',src:'Sponsor_QR_NorthernBranch.png',alt:'QR code to ask about sponsoring an APWA monthly luncheon',h:'Sponsor a luncheon',p:'Scan to email Frankie about sponsoring an APWA monthly luncheon.'}]}
 function wireQ(){const t=$('#qtrack');if(!t)return;const pills=[...document.querySelectorAll('.qpill')];
   const mark=()=>{const i=Math.round(t.scrollLeft/t.clientWidth);pills.forEach((p,j)=>p.setAttribute('aria-current',j===i?'true':'false'))};
