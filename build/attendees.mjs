@@ -157,11 +157,18 @@ fs.writeFileSync(OUT, JSON.stringify(encrypt(payload, PASS)));
 const YAML = (await import('yaml')).default;
 const checkinUrl = String(YAML.parse(fs.readFileSync(path.join(ROOT, 'officers.yml'), 'utf8')).checkin_url || '').trim();
 if (checkinUrl) {
-  try {
-    const key = crypto.createHash('sha256').update('apwa-checkin:' + PASS, 'utf8').digest('hex');
-    const r = await fetch(checkinUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'roster', key, events: payload.events }) });
-    const j = await r.json().catch(() => ({}));
-    console.log(j.ok ? 'Google Sheet updated' : 'WARNING: Google Sheet did not accept the list (' + (j.error || r.status) + ')');
-  } catch (e) { console.log('WARNING: could not reach the Google Sheet: ' + e.message); }
+  const key = crypto.createHash('sha256').update('apwa-checkin:' + PASS, 'utf8').digest('hex');
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      const r = await fetch(checkinUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'roster', key, events: payload.events }), signal: AbortSignal.timeout(90000) });
+      const text = await r.text();
+      let j = {}; try { j = JSON.parse(text); } catch (_) {}
+      if (j.ok) { console.log('Google Sheet updated'); break; }
+      if (j.error === 'key') { console.log('WARNING: the Google Sheet rejected the passphrase. Make sure its ATTENDEES_PASSPHRASE script property matches the GitHub secret exactly.'); break; }
+      console.log('Google Sheet attempt ' + attempt + ': HTTP ' + r.status + (j.error ? ' ' + j.error : ' (not JSON)'));
+    } catch (e) { console.log('Google Sheet attempt ' + attempt + ': ' + e.message + (e.cause ? ' (' + (e.cause.code || e.cause.message) + ')' : '')); }
+    if (attempt < 4) await new Promise(r => setTimeout(r, 10000));
+    else console.log('WARNING: could not update the Google Sheet this time; will try again next hour');
+  }
 }
 console.log('attendee list updated: ' + payload.events.map(e => e.rows.length + ' registrations').join(', '));
