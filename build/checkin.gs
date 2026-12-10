@@ -28,6 +28,10 @@ function sheet_(name, head) {
 function doGet() { return out_({ ok: true, service: 'apwa-checkin' }); }
 
 function doPost(e) {
+  try { return handle_(e); } catch (err) { return out_({ ok: false, error: 'server: ' + (err && err.message || err) }); }
+}
+
+function handle_(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (_) { return out_({ ok: false, error: 'bad request' }); }
   if (!keyOk_(b.key)) return out_({ ok: false, error: 'key' });

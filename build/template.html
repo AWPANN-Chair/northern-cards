@@ -202,7 +202,9 @@ function whoIn(ev,id){
 }
 async function api(body){
   const r=await fetch(CK_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:CKEY},body))});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'fail');return j;
+  const t=await r.text();let j;
+  try{j=JSON.parse(t)}catch(_){const m=/(?:Error|Exception)[^<]{0,160}/.exec(t.replace(/<[^>]+>/g,' '));throw new Error('HTTP '+r.status+(m?' '+m[0].trim():' (not JSON)'))}
+  if(!j.ok)throw new Error(j.error||'fail');return j;
 }
 let syncing=false;
 async function sync(ev,redraw){
@@ -215,7 +217,7 @@ async function sync(ev,redraw){
   }catch(e){
     const n=pend().length;
     SH.status=e.message==='key'?'Shared check-in is not accepting this passphrase. Ask whoever manages the Sheet.'
-      :(navigator.onLine?'Shared check-in: trying again…':'No connection')+(n?' · '+n+' check-in'+(n>1?'s':'')+' waiting to send':'');
+      :(navigator.onLine?'Shared check-in: trying again… ('+e.message+')':'No connection')+(n?' · '+n+' check-in'+(n>1?'s':'')+' waiting to send':'');
   }finally{syncing=false}
   if(redraw)redraw();
 }
