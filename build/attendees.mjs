@@ -124,7 +124,7 @@ function sample() {
 }
 
 function encrypt(obj, pass) {
-  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), iter = 600000;
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), iter = 1000000;   // slows down guessing
   const key = crypto.pbkdf2Sync(pass, salt, iter, 32, 'sha256');
   const c = crypto.createCipheriv('aes-256-gcm', key, iv);
   const data = Buffer.concat([c.update(JSON.stringify(obj), 'utf8'), c.final(), c.getAuthTag()]);
@@ -148,7 +148,7 @@ if (has('--inspect')) {
   process.exit(0);
 }
 if (!PASS) { console.log('ATTENDEES_PASSPHRASE is not set; skipping the attendee list'); process.exit(0); }
-if (PASS.length < 16) throw new Error('ATTENDEES_PASSPHRASE is too short; use at least 16 characters (for example four random words)');
+if (PASS.length < 16) console.warn('WARNING: ATTENDEES_PASSPHRASE is shorter than 16 characters. The encrypted list is public, so a short passphrase is easier to guess.');
 if (!OUT) throw new Error('--out is required');
 const payload = { updated: new Date().toISOString(), events: events.map(e => ({ id: e.id, name: e.name, when: e.when, start: e.start, end: e.end, rows: rows.get(e.id) || [] })) };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });

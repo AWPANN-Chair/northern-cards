@@ -64,9 +64,9 @@ The green code skips any event that has already started. So at a luncheon, scann
 The last tab, **Attendees**, lists everyone registered for each upcoming event on Square Online: attendee name, additional attendees, ticket type, dietary restrictions, and the buyer's email. It has search, filters (event, ticket type, dietary needs only, not checked in only), a headcount by ticket type, check-in tick boxes, and a CSV download.
 
 - It opens only with the **board passphrase**. Each phone can remember it. **Lock** forgets it on that phone.
-- The list refreshes every hour from Square. It is **encrypted with the passphrase** before it is published (AES-256-GCM, key from PBKDF2-SHA256 with 600,000 rounds), and it is **never saved in this repository**. It exists only on the live site, as `attendees.enc.json`.
+- The list refreshes every hour from Square. It is **encrypted with the passphrase** before it is published (AES-256-GCM, key from PBKDF2-SHA256 with 1,000,000 rounds), and it is **never saved in this repository**. It exists only on the live site, as `attendees.enc.json`.
 - Check-in ticks are saved on each phone separately.
-- Setup and changes use two GitHub secrets on this repository: `SQUARE_TOKEN` (Square production access token) and `ATTENDEES_PASSPHRASE` (at least 16 characters; four random words works well). To change the passphrase, for example when a board member leaves, run `gh secret set ATTENDEES_PASSPHRASE -R AWPANN-Chair/northern-cards`, then Actions → Build cards → Run workflow. Everyone then needs the new passphrase.
+- Setup and changes use two GitHub secrets on this repository: `SQUARE_TOKEN` (Square production access token) and `ATTENDEES_PASSPHRASE` (16 or more characters recommended; shorter ones work but are easier to guess). To change the passphrase, for example when a board member leaves, run `gh secret set ATTENDEES_PASSPHRASE -R AWPANN-Chair/northern-cards`, then Actions → Build cards → Run workflow. Everyone then needs the new passphrase.
 - Security depends on the passphrase. Anyone who has it can read the list, and a short or guessable one could be cracked. Use a long, random one and share it only with the board.
 
 ## Works without signal
