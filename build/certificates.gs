@@ -8,7 +8,8 @@
 // After a luncheon: APWA PDH > Prepare certificates for an event... lists events with people checked in
 // (Check-ins tab, Checked in = TRUE), shows the topic, speaker, date and place from the event's Square Online
 // description for you to check (PDH hours default from the PDH Settings tab), and fills the Certificates tab.
-// Review the names and emails there, then APWA PDH > Make certificates + Gmail drafts.
+// Review the names and emails there, then APWA PDH > Make certificates + Gmail drafts. Make rechecks Square first
+// and fills any blank topic or speaker (so a speaker added on the day still lands on the certificates).
 // Nothing is ever sent: each certificate is saved as a Gmail draft in this Google account; open Drafts and press Send.
 //
 // Every name here starts with cert / CERT_ so it can share a project with checkin.gs.
@@ -381,6 +382,7 @@ function certMake_(drafts) {
   const go = ui.alert('Make ' + todo.length + ' certificate' + (todo.length === 1 ? '' : 's') + (drafts ? ' and Gmail drafts' : '') + '?',
     drafts ? 'Drafts are saved in this Google account\'s Gmail. Nothing is sent.' : 'PDFs only, saved to Drive. No email.', ui.ButtonSet.YES_NO);
   if (go !== ui.Button.YES) return;
+  const refreshed = certRefreshBlanks_(sh, v, todo);
   const root = DriveApp.getFolderById(rootId);
   const ids = v.slice(1).map(function (r) { return String(r[CERT_C['Cert ID']] || ''); });
   const t0 = Date.now();
@@ -413,10 +415,30 @@ function certMake_(drafts) {
     SpreadsheetApp.flush();
   }
   ui.alert('Certificates',
+    (refreshed ? 'Filled in ' + refreshed + ' blank topic/speaker cell' + (refreshed === 1 ? '' : 's') + ' from Square Online.\n\n' : '') +
     'Made ' + made + ' certificate' + (made === 1 ? '' : 's') + (drafts ? ', saved ' + drafted + ' Gmail draft' + (drafted === 1 ? '' : 's') + ' (open Gmail > Drafts to review and send)' : '') + '.' +
     (left ? '\n\n' + left + ' still to do: this run reached the time limit. Choose the same menu item again to continue.' : '') +
     (problems.length ? '\n\nSkipped:\n' + problems.join('\n') + '\n\nFix those rows and run it again; finished rows are not redone.' : ''),
     ui.ButtonSet.OK);
+}
+
+// Rechecks Square right before making certificates: a blank Topic or Speaker on a row not yet issued is filled
+// from the event's latest Square Online description (the speaker is often added on the day). Values typed on the
+// Certificates tab are never overwritten. Updates v in place; returns how many cells were filled.
+function certRefreshBlanks_(sh, v, todo) {
+  const blanks = todo.filter(function (i) { return !String(v[i][CERT_C['Topic']] || '').trim() || !String(v[i][CERT_C['Speaker']] || '').trim(); });
+  if (!blanks.length) return 0;
+  const details = certDetails_();
+  let n = 0;
+  blanks.forEach(function (i) {
+    const d = details[String(v[i][CERT_C['Event ID']])];
+    if (!d) return;
+    ['Topic', 'Speaker'].forEach(function (col) {
+      const val = String(d[col.toLowerCase()] || '').trim();
+      if (val && !String(v[i][CERT_C[col]] || '').trim()) { v[i][CERT_C[col]] = val; sh.getRange(i + 1, CERT_C[col] + 1).setValue(val); n++; }
+    });
+  });
+  return n;
 }
 
 function certHtml_(text) {

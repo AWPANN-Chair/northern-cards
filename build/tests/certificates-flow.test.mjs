@@ -155,6 +155,32 @@ test('prepare dialog: rows already prepared win over Square; no details file sti
   }
 });
 
+test('make rechecks Square: blank topic/speaker filled, typed values kept', () => {
+  const w = world({ details: [{ id: 'EV2', date: '2026-12-17', where: 'Reno', topic: 'Square topic', speaker: 'Doa Ross, PE', pdh: null }] });
+  w.gs.certPrepare({ ...form, speaker: '' });        // prepared before the speaker was posted
+  w.certs()[2][C.Topic] = '';                        // one row with a blank topic
+  w.certs()[3][C.Speaker] = 'Typed by chair';        // one row the chair edited
+  w.gs.certMake_(true);
+  const rows = w.certs().slice(1);
+  assert.equal(rows[0][C.Speaker], 'Doa Ross, PE');
+  assert.equal(rows[0][C.Topic], 'Pavement Preservation', 'typed topic kept');
+  assert.equal(rows[1][C.Topic], 'Square topic', 'blank topic filled');
+  assert.equal(rows[2][C.Speaker], 'Typed by chair', 'typed speaker kept');
+  assert.ok(rows.every(r => r[C.Status]), 'all made, including the row whose topic was blank');
+  assert.match(w.log.files[0].data, /Presented by Doa Ross, PE/);
+  assert.match(w.log.alerts.at(-1), /Filled in 5 blank topic\/speaker cells from Square Online/);
+});
+
+test('make without Square details still works and reports blank topics', () => {
+  const w = world({ details: 'fail' });
+  w.gs.certPrepare(form);
+  w.certs()[1][C.Topic] = '';
+  w.gs.certMake_(false);
+  assert.equal(w.log.files.length, 4);
+  assert.match(w.log.alerts.at(-1), /Row 2 \(Ann Lee\): no topic/);
+  assert.doesNotMatch(w.log.alerts.at(-1), /Filled in/);
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();
