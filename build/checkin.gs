@@ -9,7 +9,7 @@ const SHEET_ID = '1qJgdiyGR8y0LRa0UboV7UNMiLTg_xjlleGPmR8AGEtY';   // the chapte
 const SHEET_CHECKINS = 'Check-ins';
 const SHEET_ROSTER = 'Attendees';
 const CK_HEAD = ['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated'];
-const RO_HEAD = ['Event', 'Date', 'Attendee', 'Additional attendees', 'Seats', 'Ticket', 'Dietary', 'Bought by', 'Email', 'Phone', 'Registered', 'Checked in', 'By', 'At', 'Attendee ID', 'Event ID'];
+const RO_HEAD = ['Reg #', 'Event', 'Date', 'Attendee', 'Additional attendees', 'Seats', 'Ticket', 'Dietary', 'Bought by', 'Email', 'Phone', 'Registered', 'Checked in', 'By', 'At', 'Attendee ID', 'Event ID'];
 
 function hex_(bytes) { return bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
 function keyOk_(k) {
@@ -80,8 +80,8 @@ function markRoster_(eventId, id, row) {
   const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_ROSTER);
   if (!sh) return;
   const v = sh.getDataRange().getValues();
-  for (let i = 1; i < v.length; i++) if (String(v[i][14]) === String(id) && String(v[i][15]) === String(eventId)) {
-    sh.getRange(i + 1, 12, 1, 3).setValues([[row[4] ? 'Yes' : '', row[4] ? row[5] : '', row[4] ? row[6] : '']]);
+  for (let i = 1; i < v.length; i++) if (String(v[i][15]) === String(id) && String(v[i][16]) === String(eventId)) {
+    sh.getRange(i + 1, 13, 1, 3).setValues([[row[4] ? 'Yes' : '', row[4] ? row[5] : '', row[4] ? row[6] : '']]);
     return;
   }
 }
@@ -91,9 +91,11 @@ function roster_(events) {
   const rows = [];
   events.forEach(function (ev) {
     const checks = read_(ev.id);
-    (ev.rows || []).forEach(function (r) {
+    // Reg # = order of registration for that event (1 = first to register), same as the app.
+    (ev.rows || []).slice().sort(function (a, b) { return String(a.created || '').localeCompare(String(b.created || '')) || String(a.id).localeCompare(String(b.id)); })
+    .forEach(function (r, i) {
       const c = checks[r.id] || {};
-      rows.push([ev.name, ev.when, r.name, r.extra, r.qty, r.type, r.dietary, r.buyer, r.email, r.phone, r.created ? new Date(r.created) : '',
+      rows.push([i + 1, ev.name, ev.when, r.name, r.extra, r.qty, r.type, r.dietary, r.buyer, r.email, r.phone, r.created ? new Date(r.created) : '',
         c.in ? 'Yes' : '', c.in ? c.by : '', c.in && c.at ? new Date(c.at) : '', r.id, ev.id]);
     });
   });
@@ -111,7 +113,10 @@ function setup() {
     ck.getRange(i + 1, 6, 1, 3).setValues([['', '', v[i][7] || v[i][6] || '']]);
   }
   const ro = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_ROSTER);
-  if (ro) { const w = ro.getDataRange().getValues(); for (let i = 1; i < w.length; i++) if (w[i][11] !== 'Yes' && (w[i][12] || w[i][13])) ro.getRange(i + 1, 13, 1, 2).setValues([['', '']]); }
+  if (ro) {
+    const w = ro.getDataRange().getValues();
+    if (w.length && w[0][0] === 'Reg #') for (let i = 1; i < w.length; i++) if (w[i][12] !== 'Yes' && (w[i][13] || w[i][14])) ro.getRange(i + 1, 14, 1, 2).setValues([['', '']]);
+  }
   sheet_(SHEET_ROSTER, RO_HEAD);
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');
   Logger.log(p ? 'Ready. The passphrase is set.' : 'Tabs created. Now add the ATTENDEES_PASSPHRASE script property.');
