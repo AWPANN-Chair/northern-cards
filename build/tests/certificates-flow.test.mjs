@@ -45,6 +45,23 @@ test('prepare: issued rows are left alone; bad input is refused', () => {
   assert.throws(() => w.gs.certPrepare({ ...form, eventId: 'EV3' }), /No one is checked in/);
 });
 
+test('prepare again fills emails found since, on rows not yet issued', () => {
+  const w = world();
+  w.ss.getSheetByName('Attendees').rows[2][9] = '';           // Bo Diaz registered with no email at first
+  w.gs.certPrepare(form);
+  const bo = () => w.certs().find(r => r[C.Name] === 'Bo Diaz');
+  assert.equal(bo()[C.Email], '');
+  assert.match(bo()[C.Note], /No email/);
+  w.ss.getSheetByName('Attendees').rows[2][9] = 'bo@firm.com'; // the hourly update found it
+  const msg = w.gs.certPrepare(form);
+  assert.match(msg, /Filled in 1 missing email/);
+  assert.equal(bo()[C.Email], 'bo@firm.com');
+  assert.equal(bo()[C.Note], '');
+  w.certs()[1][C.Email] = 'typed@x.com';                      // a typed email is never replaced
+  w.gs.certPrepare(form);
+  assert.equal(w.certs()[1][C.Email], 'typed@x.com');
+});
+
 test('make: PDFs for unissued rows, Gmail drafts (never sent), cert numbers, problems reported', () => {
   const w = world();
   w.gs.certPrepare(form);
