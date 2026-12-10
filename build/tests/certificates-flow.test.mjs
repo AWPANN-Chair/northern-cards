@@ -209,7 +209,7 @@ test('rebuild template: bigger layout with the signature from the Drive folder; 
   assert.equal(doc.paras.find(p => p.text === '{{NAME}}').size, 38);
   assert.deepEqual([doc.page.setPageWidth, doc.page.setPageHeight, doc.page.setMarginLeft, doc.page.setMarginTop], [792, 612, 24, 24]);
   const border = doc.paras[0].positioned[0];
-  assert.deepEqual([border.blob.data, border.layout, border.at, border.size], ['BORDER', 'behind', [0, 0], [744, 564]], 'border behind the text, filling the page inside the margins');
+  assert.deepEqual([border.blob.data, border.layout, border.at, border.size], ['BORDER', 'ABOVE_TEXT', [0, 0], [744, 564]], 'border (transparent inside) over the page inside the margins');
   assert.ok(doc.paras.slice(1).every(p => p.calls.setIndentStart === 46 && p.calls.setIndentEnd === 46), 'text indented inside the border');
   const imgs = doc.paras.flatMap(p => p.images.map(i => [i.blob.name === 'line.png' ? 'LINE' : i.blob.data, i.h]));
   assert.deepEqual(imgs, [['LOGO', 60], ['SIGNATURE', 58], ['LINE', 1.4]]);
@@ -235,6 +235,23 @@ test('rebuild template without a signature leaves room to sign by hand; answerin
   n.gs.certRebuildTemplate();
   assert.equal(n.log.docs.length, 0);
   assert.equal(n.tpl.getName(), 'template');
+});
+
+test('setup makes a missing certificates folder next to the Sheet, else in My Drive', () => {
+  const w = load({ 'Check-ins': CHECKS, Attendees: ROSTER });
+  w.gs.certSetup();
+  assert.deepEqual(w.checkIn.sub.map(f => f.getName()), ['APWA PDH Certificates']);
+  const link = w.ss.getSheetByName('PDH Settings').rows.find(r => r[0] === 'Certificates folder')[1];
+  assert.ok(link.includes(w.checkIn.sub[0].id));
+  const x = load({ 'Check-ins': CHECKS, Attendees: ROSTER }, { sheetNotInDrive: true });
+  x.gs.certSetup();
+  assert.deepEqual(x.myDrive.sub.map(f => f.getName()), ['APWA PDH Certificates']);
+});
+
+test('setup keeps a folder that was moved (found by its link)', () => {
+  const w = world();
+  w.gs.certSetup();
+  assert.equal(w.checkIn.sub.length + w.myDrive.sub.length, 0, 'no new folder made');
 });
 
 test('sample certificate', () => {

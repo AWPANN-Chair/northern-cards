@@ -211,7 +211,7 @@ function certSetup() {
   certTab_(CERT_TAB, CERT_HEAD);
   let folder = null;
   try { folder = DriveApp.getFolderById(certIdOf_(s['Certificates folder'])); } catch (e) { folder = null; }
-  if (!folder) { folder = DriveApp.createFolder('APWA PDH Certificates'); certSetSetting_('Certificates folder', folder.getUrl()); }
+  if (!folder) { folder = certHome_().createFolder('APWA PDH Certificates'); certSetSetting_('Certificates folder', folder.getUrl()); }
   let tpl = null;
   try { tpl = DriveApp.getFileById(certIdOf_(s['Template document'])); } catch (e) { tpl = null; }
   if (!tpl) {
@@ -224,6 +224,16 @@ function certSetup() {
     'The certificate design is a Google Doc (link on the PDH Settings tab). Change fonts, add a signature image, ' +
     'or move things around there; keep the {{...}} placeholders. Check the signer and email text on the PDH Settings tab too.\n\n' +
     'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);
+}
+
+// Where a new certificates folder goes: next to this Sheet (the Square Check-In List folder), else My Drive.
+// The folder is found by the link on the PDH Settings tab afterwards, so it can be moved freely.
+function certHome_() {
+  try {
+    const parents = DriveApp.getFileById(certSs_().getId()).getParents();
+    if (parents.hasNext()) return parents.next();
+  } catch (e) { /* no access to the Sheet's folder */ }
+  return DriveApp.getRootFolder();
 }
 
 // A landscape letter Google Doc with placeholders, inside a decorative border (checked with a two-line topic).
@@ -262,8 +272,14 @@ function certMakeTemplate_(folder) {
   // Anchor paragraph at the top-left of the margins, holding the border behind the text.
   const anchor = body.getParagraphs()[0];
   anchor.setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1).setAttributes(tiny);
+  // Apps Script cannot put an image behind text; the border is transparent inside, so in front of text looks the same.
+  // (In the template Doc, click near the text rather than on the frame to edit it.)
   const border = fetchBlob(CERT_BORDER);
-  if (border) anchor.addPositionedImage(border).setLayout(DocumentApp.PositionedLayout.BEHIND_TEXT).setLeftOffset(0).setTopOffset(0).setWidth(744).setHeight(564);
+  if (border) {
+    try {
+      anchor.addPositionedImage(border).setLayout(DocumentApp.PositionedLayout.ABOVE_TEXT).setLeftOffset(0).setTopOffset(0).setWidth(744).setHeight(564);
+    } catch (e) { console.warn('certificate border skipped: ' + (e && e.message || e)); }
+  }
   const logoP = para('', 4).setSpacingBefore(58);
   const logo = fetchBlob(CERT_LOGO);
   if (logo) image(logoP, logo, 60);
@@ -312,8 +328,8 @@ function certRebuildTemplate() {
     'Makes a new template with the current design' + (sig ? ' and the signature image in the certificates folder' : '. No signature.png was found in the certificates folder, so the signature line is left blank to sign by hand') +
     '.\n\nThe current template is kept, renamed "(old)". Certificates already made do not change.', ui.ButtonSet.YES_NO);
   if (go !== ui.Button.YES) return;
+  const tpl = DriveApp.getFileById(certMakeTemplate_(folder));   // built first, so a failure leaves the old one as it was
   try { const old = DriveApp.getFileById(certIdOf_(s['Template document'])); old.setName(old.getName() + ' (old ' + certDay_(new Date()) + ')'); } catch (e) { /* no old template */ }
-  const tpl = DriveApp.getFileById(certMakeTemplate_(folder));
   tpl.moveTo(folder);
   certSetSetting_('Template document', 'https://docs.google.com/document/d/' + tpl.getId() + '/edit');
   ui.alert('New template ready', 'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);

@@ -108,6 +108,9 @@ export function makeServices(ss, opts = {}) {
   docsById[tpl.id] = new FakeDoc(opts.templateText || 'CERT {{NAME}} | {{EVENT}} | {{TOPIC}} | {{PRESENTED_BY}} | {{DATE}} | {{LOCATION}} | {{PDH}} | {{CERT_ID}} | {{SIGNER}}');
   files[tpl.id] = tpl;
   const root = folder('APWA PDH Certificates');
+  const myDrive = folder('My Drive');
+  const checkIn = folder('Square Check-In List');
+  if (!opts.sheetNotInDrive) files['sheet-id'] = { getId: () => 'sheet-id', getParents: () => { let i = 0; return { hasNext: () => i < 1, next: () => (i++, checkIn) }; } };
   const ui = {
     alerts: log.alerts,
     Button: { YES: 'YES', NO: 'NO', OK: 'OK' }, ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' },
@@ -133,11 +136,12 @@ export function makeServices(ss, opts = {}) {
     DriveApp: {
       getFileById: id => { if (!files[id]) throw new Error('no file ' + id); return files[id]; },
       getFolderById: id => { if (!folders[id]) throw new Error('no folder ' + id); return folders[id]; },
-      createFolder: nm => folder(nm),
+      createFolder: nm => myDrive.createFolder(nm),
+      getRootFolder: () => myDrive,
     },
     DocumentApp: {
       HorizontalAlignment: { CENTER: 'center' },
-      PositionedLayout: { BEHIND_TEXT: 'behind' },
+      PositionedLayout: { ABOVE_TEXT: 'ABOVE_TEXT', BREAK_BOTH: 'BREAK_BOTH', BREAK_LEFT: 'BREAK_LEFT', BREAK_RIGHT: 'BREAK_RIGHT', WRAP_TEXT: 'WRAP_TEXT' },   // the real enum: there is no BEHIND_TEXT
       Attribute: { FONT_SIZE: 'FONT_SIZE' },
       openById: id => docsById[id],
       create: nm => {
@@ -146,7 +150,7 @@ export function makeServices(ss, opts = {}) {
         log.docs.push(doc);
         const para = text => {
           const p = { text, images: [], positioned: [], size: null, attrs: {}, calls: {} };
-          const chain = new Proxy({}, { get: (t, k) => k === 'addPositionedImage' ? (blob => { const img = { blob, layout: null, at: null, size: null, setLayout(l) { this.layout = l; return this; }, setLeftOffset(x) { this.at = [x, (this.at || [0, 0])[1]]; return this; }, setTopOffset(y) { this.at = [(this.at || [0, 0])[0], y]; return this; }, setWidth(w) { this.size = [w, (this.size || [0, 0])[1]]; return this; }, setHeight(h) { this.size = [(this.size || [0, 0])[0], h]; return this; } }; p.positioned.push(img); return img; })
+          const chain = new Proxy({}, { get: (t, k) => k === 'addPositionedImage' ? (blob => { const img = { blob, layout: null, at: null, size: null, setLayout(l) { if (!['ABOVE_TEXT', 'BREAK_BOTH', 'BREAK_LEFT', 'BREAK_RIGHT', 'WRAP_TEXT'].includes(l)) throw new Error('Invalid argument: layout'); this.layout = l; return this; }, setLeftOffset(x) { this.at = [x, (this.at || [0, 0])[1]]; return this; }, setTopOffset(y) { this.at = [(this.at || [0, 0])[0], y]; return this; }, setWidth(w) { this.size = [w, (this.size || [0, 0])[1]]; return this; }, setHeight(h) { this.size = [(this.size || [0, 0])[0], h]; return this; } }; p.positioned.push(img); return img; })
             : k === 'setAttributes' ? (a => { Object.assign(p.attrs, a); return chain; })
             : k === 'appendInlineImage' ? (blob => { const img = { blob, w: 1704, h: 653, getWidth() { return this.w; }, getHeight() { return this.h; }, setWidth(v) { this.w = v; return this; }, setHeight(v) { this.h = v; return this; } }; p.images.push(img); return img; })
             : k === 'editAsText' ? (() => ({ setFontFamily() { return this; }, setFontSize(n) { p.size = n; return this; }, setForegroundColor() { return this; }, setBold() { return this; } }))
@@ -179,7 +183,7 @@ export function makeServices(ss, opts = {}) {
     console,
   };
   const addFile = (fo, name, data) => { const f = file(name, { data }); fo.files.push(f); files[f.id] = f; return f; };
-  return { g, log, tpl, root, files, folders, addFile };
+  return { g, log, tpl, root, files, folders, addFile, checkIn, myDrive };
 }
 
 export function loadGs(names, globals) {
