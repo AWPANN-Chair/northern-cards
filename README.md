@@ -75,8 +75,15 @@ After a luncheon, the chapter's check-in Google Sheet makes a certificate of att
 
 **Install (once).** Do these in order, signed in to Google as the chapter account (the account that owns the check-in Sheet). Copy each file from GitHub: open it in this repository, click **Raw**, select all, copy.
 
-1. **Update `checkin.gs`** (keeps past luncheons' attendee emails in the Sheet). Open the check-in Google Sheet, then **Extensions > Apps Script**. Replace all of `checkin.gs` with [build/checkin.gs](build/checkin.gs) and save. If `checkin.gs` is not in that project, it lives in its own project at script.google.com; update it there. Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. The web app address stays the same, so `checkin_url` in `officers.yml` and the phones keep working.
-2. **Add `certificates.gs`.** In the Sheet's Apps Script, click **+** next to Files, choose **Script**, name it `certificates`, paste all of [build/certificates.gs](build/certificates.gs), and save. Reload the Sheet. An **APWA PDH** menu appears next to Help.
+The two scripts live in **different places**, and that matters:
+
+| File | Where it goes | Why |
+| --- | --- | --- |
+| `checkin.gs` | the **APWA** project at [script.google.com](https://script.google.com) (a standalone project, deployed as the check-in web app) | the phones talk to its web app address |
+| `certificates.gs` | the **Sheet's own script**: open the check-in Google Sheet, then **Extensions > Apps Script** | only a script attached to the Sheet can add the **APWA PDH** menu and pop-ups. Pasted into the APWA project, it does nothing. |
+
+1. **Update `checkin.gs`** (keeps past luncheons' attendee emails in the Sheet). At script.google.com, open the **APWA** project, replace all of `checkin.gs` with [build/checkin.gs](build/checkin.gs), and save. Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. The web app address stays the same, so `checkin_url` in `officers.yml` and the phones keep working.
+2. **Add `certificates.gs` to the Sheet.** Open the check-in Google Sheet, then **Extensions > Apps Script** (this opens the Sheet's own project, not the APWA one). Replace everything in `Code.gs` with all of [build/certificates.gs](build/certificates.gs) and save. Reload the Sheet. An **APWA PDH** menu appears next to Help. No menu? In that editor pick **onOpen** in the function list and click **Run**: an error saying `getUi()` can't be called means the code is in the wrong project. If you use several Google accounts at once, work in a private window signed in only as the chapter account.
 3. **APWA PDH > Set up certificates.** Google asks once for access to Drive, Docs, Gmail and outside web requests. If it says "Google hasn't verified this app", choose **Advanced**, then **Go to** the project. Gmail is only used to save drafts; the script never sends mail. This creates:
    - a **PDH Settings** tab: signer, signer title, provider name, default location, default PDH hours, reply-to, email subject and message, plus links to the template and folder. Edit the values in column B any time.
    - a **Certificates** tab: the permanent record of every certificate issued (number, person, event, hours, PDF link, date).
