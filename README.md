@@ -73,24 +73,39 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 
 After a luncheon, the chapter's check-in Google Sheet makes a certificate of attendance (professional development hours, PDH) for **each person ticked as checked in** on the Attendees tab, and saves each one as a Gmail draft with the PDF attached. Nothing is sent until you open Gmail and press Send.
 
-**Install (once):**
+**Install (once).** Do these in order, signed in to Google as the chapter account (the account that owns the check-in Sheet). Copy each file from GitHub: open it in this repository, click **Raw**, select all, copy.
 
-1. Open the check-in Google Sheet (signed in as the chapter account), then **Extensions > Apps Script**.
-2. If `checkin.gs` is there, click **+** next to Files, choose Script, name it `certificates`. Otherwise use the empty project.
-3. Paste all of `build/certificates.gs` from this repository and save. Reload the Sheet. An **APWA PDH** menu appears.
-4. Choose **APWA PDH > Set up certificates**. Google asks once for access to Drive, Docs and Gmail (drafts are saved there; the script never sends mail). This creates:
-   - a **PDH Settings** tab (signer, provider name, default PDH hours, email subject and message),
-   - a **Certificates** tab (the record of every certificate issued),
-   - a Drive folder **APWA PDH Certificates** with the certificate design, a Google Doc you can restyle (fonts, signature image, layout). Keep the `{{...}}` placeholders.
-5. Choose **APWA PDH > Preview a sample certificate** and check it fits on one page.
+The two scripts live in **different places**, and that matters:
 
-Also paste the newer `build/checkin.gs` over the old one and redeploy it (**Deploy > Manage deployments >** pencil **> Version: New version > Deploy**). With it, the Attendees tab keeps past events instead of dropping them a day after the luncheon, so the emails are still there when you make certificates.
+| File | Where it goes | Why |
+| --- | --- | --- |
+| `checkin.gs` | the **APWA** project at [script.google.com](https://script.google.com) (a standalone project, deployed as the check-in web app) | the phones talk to its web app address |
+| `certificates.gs` | the **Sheet's own script**: open the check-in Google Sheet, then **Extensions > Apps Script** | only a script attached to the Sheet can add the **APWA PDH** menu and pop-ups. Pasted into the APWA project, it does nothing. |
+
+1. **Update `checkin.gs`** (keeps past luncheons' attendee emails in the Sheet). At script.google.com, open the **APWA** project, replace all of `checkin.gs` with [build/checkin.gs](build/checkin.gs), and save. Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. The web app address stays the same, so `checkin_url` in `officers.yml` and the phones keep working.
+2. **Add `certificates.gs` to the Sheet.** Open the check-in Google Sheet, then **Extensions > Apps Script** (this opens the Sheet's own project, not the APWA one). Replace everything in `Code.gs` with all of [build/certificates.gs](build/certificates.gs) and save. Reload the Sheet. An **APWA PDH** menu appears next to Help. No menu? In that editor pick **onOpen** in the function list and click **Run**: an error saying `getUi()` can't be called means the code is in the wrong project. If you use several Google accounts at once, work in a private window signed in only as the chapter account.
+3. **APWA PDH > Set up certificates.** Google asks once for access to Drive, Docs, Gmail and outside web requests. If it says "Google hasn't verified this app", choose **Advanced**, then **Go to** the project. Gmail is only used to save drafts; the script never sends mail. This creates:
+   - a **PDH Settings** tab: signer, signer title, provider name, default location, default PDH hours, reply-to, email subject and message, plus links to the template and folder. Edit the values in column B any time.
+   - a **Certificates** tab: the permanent record of every certificate issued (number, person, event, hours, PDF link, date).
+   - a Drive folder **APWA PDH Certificates** with the certificate design, a Google Doc you can restyle (fonts, colors, signature image, layout). Keep the `{{...}}` placeholders: `{{NAME}}`, `{{TOPIC}}`, `{{PRESENTED_BY}}`, `{{EVENT}}`, `{{DATE}}`, `{{LOCATION}}`, `{{PDH}}`, `{{SIGNER}}`, `{{SIGNER_TITLE}}`, `{{PROVIDER}}`, `{{CERT_ID}}`, `{{ISSUED}}`. The email text can use the same ones, plus `{{FIRST}}` (first name).
+4. **APWA PDH > Preview a sample certificate**, open the PDF and check it fits on one page. If it spills onto a second page, tighten the template.
+
+When `checkin.gs` or `certificates.gs` changes in this repository later, paste the new copy the same way (and redeploy `checkin.gs` as a new version).
+
+**Square event descriptions.** The certificate details come from each event's description on Square Online. Use these lines (bold or not):
+
+```
+Topic: Critical Infrastructure in the Face of Water Scarcity
+Speaker: Doa Ross, PE              (or: About: Doa Ross, PE - Deputy General Manager; several About lines are joined)
+PDH: 1.5                           (optional; otherwise the PDH Settings default is used)
+```
+
+"TBD" counts as blank. The cards build reads these every hour into [event-details.json](https://awpann-chair.github.io/northern-cards/event-details.json), past events included, so a change on Square reaches the Sheet within about an hour.
 
 **After each luncheon:**
 
+0. At the luncheon, check people in on the cards page's **Attendees** tab as usual. Only people ticked as checked in get certificates.
 1. **APWA PDH > Prepare certificates for an event...** Pick the event (only events with people checked in are listed). The topic, speaker, date and place are filled in from the event's description on Square Online; check them, fill in anything blank, and press **Add to Certificates tab**. PDH hours use the default on the PDH Settings tab unless the description says otherwise (for example `PDH: 1.5`).
-
-   This works when the Square description uses the usual lines: `Topic: ...`, and `Speaker: ...` or `About: Name, PE - Job title` (several About lines are joined). The cards build reads them every hour into `event-details.json` on the card site, past events included.
 2. Check the **Certificates** tab. Each checked-in person has a row with the email from their registration. Rows with a **Note** need a look: no email found, or an additional attendee named on someone else's registration. Add walk-ins as new rows (copy the event columns), and delete anyone who should not get one.
 3. **APWA PDH > Make certificates + Gmail drafts.** It first rechecks Square Online and fills any blank Topic or Speaker on rows not yet issued, so a speaker added on the day of the luncheon still makes it onto the certificates (it never overwrites what you typed). Square changes reach the Sheet within about an hour, the next hourly cards build. Each row gets a certificate number (`NN-20261217-001`), a PDF in the event's Drive folder, and a Gmail draft. Rows without a valid email get the PDF only. Open **Gmail > Drafts**, review, and send.
 
@@ -101,6 +116,7 @@ Good to know:
 - **Make certificates only (no email)** makes the PDFs without drafts, for example to print them.
 - People who registered for an event that dropped off the Attendees tab before the newer `checkin.gs` was installed still appear (from the Check-ins tab) but without an email. Type it into the Certificates tab.
 - The certificates are records of attendance from the branch. Each attendee is responsible for reporting their hours to their licensing board.
+- **Handing over to the next chair:** the Sheet, its Apps Script, the Drive folder and the Gmail drafts all belong to the chapter Google account, not a personal one. Share access to that account (or transfer ownership of the Sheet and the folder) along with the GitHub account.
 - Tests: `cd build && node --test` runs `build/tests` offline against fake Google services. The Build cards workflow runs them on every build.
 
 ## Works without signal
