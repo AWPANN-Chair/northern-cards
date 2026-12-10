@@ -11,6 +11,7 @@ on:
       - assets/**
       - APWA_Northern_Nevada_QR.png
       - Sponsor_QR_NorthernBranch.png
+      - Register_QR_NorthernBranch.png
       - .github/workflows/build-cards.yml
   schedule:
     - cron: "17 13 * * *"   # every day around 5-6 AM Pacific

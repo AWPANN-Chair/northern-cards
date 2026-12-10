@@ -47,6 +47,12 @@ Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`,
 
 Below the card is a box with the next branch event from the Square Online site (https://apwa-northern-nevada.square.site), with **Register** and **Add to calendar** buttons. It updates by itself once a day. When an event is over, the box moves on to the next one, and it hides when nothing is scheduled. To add an event, create it in Square Online as usual.
 
+## Register QR code
+
+Under the event box is a green **Register for the next luncheon** QR code. The same image is `Register_QR_NorthernBranch.png`, which can go on slides, flyers, or table tents. It opens https://awpann-chair.github.io/northern-cards/register/, and that page forwards to the registration page of the next upcoming event on Square Online. The daily rebuild keeps it pointing at the right event, so the QR code never needs to change or be reprinted. Scans are counted in GoatCounter as `event/register-qr`.
+
+To recreate the image (only if the design should change): `cd build && node make-register-qr.mjs`.
+
 ## Works without signal
 
 After a card has been opened once, it opens again with no internet connection (for example in a basement meeting room). If someone opens the page with no personal link, it shows the last card they viewed.

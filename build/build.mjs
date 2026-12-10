@@ -146,8 +146,17 @@ writeIfChanged('index.html', page);
 writeIfChanged('build/card-image.out.html', read('build/card-image.html').replace('/*OFFICERS*/[]', () => json(pub)));
 writeIfChanged('build/officers.out.json', JSON.stringify(officers.map(o => ({ slug: o.slug, name: o.name, vcard: o.vcard })), null, 2) + '\n');
 
+// ---- register/ : the green Register QR code points here; it forwards to the next event ----
+const site = (str(cfg.events_site) || 'https://apwa-northern-nevada.square.site').replace(/\/$/, '');
+if (!/^https:\/\//.test(site)) throw new Error('officers.yml: events_site should start with https://');
+writeIfChanged('register/index.html', read('build/register.html')
+  .replace('{{SITE}}', () => site.replace(/["<>&]/g, ''))
+  .replace('/*EVENTS*/[]', () => json(events))
+  .replace('/*SITE*/""', () => json(site))
+  .replace('/*GC*/""', () => json(gc)));
+
 // ---- offline service worker ----
-const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
+const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
 const version = crypto.createHash('sha256').update(page).update(read('build/sw.template.js')).digest('hex').slice(0, 12);
 writeIfChanged('sw.js', read('build/sw.template.js').replace('__VERSION__', version).replace('/*CORE*/[]', JSON.stringify(core)));
 console.log('build done:', officers.length, 'officers,', events.length, 'events');

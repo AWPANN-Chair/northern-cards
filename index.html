@@ -59,6 +59,11 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .qpill{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:999px;padding:7px 14px;background:var(--chip);color:var(--chipfg);cursor:pointer}
 .qpill[aria-current="true"]{background:var(--navy);color:var(--bg)}
 .qhint{margin:8px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+.regq{text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px 18px 20px;margin-top:12px}
+.regq .tile{background:#fff;border-radius:14px;padding:10px;border:1px solid var(--line);width:min(100%,260px);margin:0 auto}
+.regq img{display:block;width:100%;height:auto}
+.regq h2{font-size:18px;margin:12px 0 2px;font-weight:600}
+.regq p{margin:0 auto;font-size:13.5px;color:var(--muted);max-width:32ch}
 .views{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--muted)}
 .foot{margin:18px 4px 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (max-width:420px){h1{font-size:38px}}
@@ -71,6 +76,7 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 <nav class="tabs" id="tabs" aria-label="Board members"></nav>
 <main id="card"></main>
 <section class="ev" id="ev" hidden aria-label="Next branch event"></section>
+<section class="regq" id="regq" hidden aria-label="Register for the next luncheon"><div class="tile"><img src="Register_QR_NorthernBranch.png" alt="QR code that opens registration for the next branch luncheon"></div><h2>Register for the next luncheon</h2><p>Scan to open registration on the chapter site.</p></section>
 <p class="foot">APWA Nevada Chapter, Northern Branch, 2026-2027 officers. Contact details are from nevada.apwa.org.</p>
 </div>
 <script>
@@ -124,11 +130,12 @@ function showViews(slug){
 function gcal(e){const f=s=>s.replace(/[-:]/g,'').replace(/\.\d{3}/,'');return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.name)+'&dates='+f(e.start)+'/'+f(e.end)+'&location='+encodeURIComponent(e.where)+'&details='+encodeURIComponent('Register: '+e.url)}
 function showEvent(){
   const e=EV.find(x=>Date.parse(x.end)>Date.now());const box=$('#ev');
-  if(!e){box.hidden=true;return}
+  if(!e){box.hidden=true;$('#regq').hidden=true;return}
   const cal=/Android/i.test(navigator.userAgent)?gcal(e):e.ics;
   box.innerHTML=`<div class="k">Next branch event</div><h3>${esc(e.name)}</h3><p class="d">${esc(e.when)}</p>${e.where?`<p class="w">${esc(e.where)}</p>`:''}
   <div class="b"><a class="act pri" href="${esc(e.url)}" data-t="register">Register</a><a class="act" href="${esc(cal)}" data-t="calendar">Add to calendar</a></div>`;
   box.hidden=false;
+  $('#regq').hidden=false;
 }
 function go(){render(cur())}
 addEventListener('hashchange',go);
