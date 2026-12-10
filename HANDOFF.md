@@ -34,7 +34,11 @@ For each Google and GitHub account, before handing over:
 
 ## 4. List Sender
 
-List Sender's code is in a private repository. Its Google sign-in uses the Google Cloud project owned by APWANN.Chair@gmail.com, so it keeps working when the chair changes. The client secret is not in git; the List Sender README says how to get it from Google Cloud to build the program on a new computer.
+List Sender's code is in the private repository **AWPANN-Chair/ListSender** (releases with the download zip are on its Releases page). Its homepage and privacy policy are the public repository **AWPANN-Chair/listsender-site** (https://awpann-chair.github.io/listsender-site/), which Google requires for the sign-in. Its Google sign-in uses the Google Cloud project owned by APWANN.Chair@gmail.com, so it keeps working when the chair changes. The client secret is not in git; the List Sender README says how to get it from Google Cloud to build the program on a new computer. The older copies under RRice7423 are no longer updated.
+
+- **The contact on the List Sender pages is DiazoDigital@gmail.com on purpose.** That is the outgoing chair's own address: questions about List Sender (sign-in problems, bugs, changes) still go to the person who built it. Do not change it to the chapter address.
+- **Keep the `google-site-verification` tag** at the top of `index.html` in listsender-site. It proves to Google (Search Console, signed in as APWANN.Chair) that the chapter owns the homepage; removing it can stop List Sender's Google sign-in from passing Google's checks.
+- To let someone download List Sender, invite their GitHub account under the repository's **Settings > Collaborators**, or send them the zip.
 
 ## 5. Things that stop quietly
 
