@@ -1,0 +1,136 @@
+// Fake Google Apps Script services, just enough to run checkin.gs and certificates.gs offline.
+// loadGs(['checkin.gs', ...]) runs the files in one shared scope, the way Apps Script does.
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const BUILD = path.resolve(import.meta.dirname, '..');
+
+export class FakeSheet {
+  constructor(name, rows = []) { this.name = name; this.rows = rows.map(r => r.slice()); this.frozen = 0; }
+  getName() { return this.name; }
+  getLastRow() { return this.rows.length; }
+  getLastColumn() { return this.rows.reduce((m, r) => Math.max(m, r.length), 0); }
+  getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
+  getRange(r, c, nr = 1, nc = 1) { return new FakeRange(this, r, c, nr, nc); }
+  appendRow(row) { this.rows.push(row.slice()); return this; }
+  setFrozenRows(n) { this.frozen = n; return this; }
+  clearContents() { this.rows = []; return this; }
+  cell(r, c) { return (this.rows[r - 1] || [])[c - 1] ?? ''; }
+}
+class FakeRange {
+  constructor(sh, r, c, nr, nc) { Object.assign(this, { sh, r, c, nr, nc }); }
+  getValues() {
+    const out = [];
+    for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) row.push(this.sh.cell(this.r + i, this.c + j)); out.push(row); }
+    return out;
+  }
+  getValue() { return this.sh.cell(this.r, this.c); }
+  setValues(v) {
+    if (v.length !== this.nr || v.some(row => row.length !== this.nc)) throw new Error('setValues: size mismatch ' + v.length + 'x' + (v[0] || []).length + ' vs ' + this.nr + 'x' + this.nc);
+    for (let i = 0; i < this.nr; i++) {
+      const rr = this.r - 1 + i;
+      while (this.sh.rows.length <= rr) this.sh.rows.push([]);
+      const row = this.sh.rows[rr];
+      for (let j = 0; j < this.nc; j++) { while (row.length < this.c - 1 + j) row.push(''); row[this.c - 1 + j] = v[i][j]; }
+    }
+    return this;
+  }
+  setValue(x) { return this.setValues([[x]]); }
+  setFontWeight() { return this; }
+  setNumberFormat() { return this; }
+  setWrap() { return this; }
+}
+export class FakeSpreadsheet {
+  constructor(tabs = {}) { this.sheets = Object.entries(tabs).map(([n, rows]) => new FakeSheet(n, rows)); }
+  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  insertSheet(n) { const s = new FakeSheet(n); this.sheets.push(s); return s; }
+  getId() { return 'sheet-id'; }
+}
+
+// Drive / Docs / Gmail fakes record what the script did.
+export function makeServices(ss, opts = {}) {
+  const log = { files: [], drafts: [], trashed: [], alerts: [], folders: [], docs: [], sent: [] };
+  let n = 0;
+  const blob = (name, data) => ({ name, data, setName(x) { this.name = x; return this; }, getName() { return this.name; }, getBytes() { return data; } });
+  const file = (name, extra = {}) => {
+    const id = 'file' + (++n) + 'xxxxxxxxxxxxxxxxxxxxxxxxxxxx';
+    const f = {
+      id, name, trashed: false, ...extra,
+      getId: () => id, getName: () => f.name, getUrl: () => 'https://drive.google.com/file/d/' + id + '/view',
+      setTrashed(t) { f.trashed = t; if (t) log.trashed.push(f.name); return f; },
+      getBlob: () => blob(f.name, f.data), getAs: () => blob(f.name + '.pdf', 'PDF of ' + f.text()),
+      makeCopy(nm, folder) { const c = file(nm, { text: f.text }); docsById[c.id] = new FakeDoc(docsById[id].text); c.text = () => docsById[c.id].text; files[c.id] = c; return c; },
+      moveTo() { return f; },
+      text: () => '',
+    };
+    return f;
+  };
+  const files = {};
+  const docsById = {};
+  class FakeDoc {
+    constructor(text) { this.text = text; }
+    getBody() { const d = this; return { replaceText(pat, rep) { d.text = d.text.replace(new RegExp(pat, 'g'), () => rep); } }; }
+    getHeader() { return null; }
+    getFooter() { return null; }
+    saveAndClose() {}
+  }
+  const folder = (name) => {
+    const id = 'folder' + (++n) + 'xxxxxxxxxxxxxxxxxxxxxxxxxx';
+    const fo = {
+      id, name, sub: [], getId: () => id, getName: () => name, getUrl: () => 'https://drive.google.com/drive/folders/' + id,
+      createFile(b) { const f = file(b.getName(), { data: b.data }); log.files.push({ folder: name, name: f.name, data: b.data }); files[f.id] = f; return f; },
+      getFoldersByName(nm) { const hit = fo.sub.filter(s => s.name === nm); let i = 0; return { hasNext: () => i < hit.length, next: () => hit[i++] }; },
+      createFolder(nm) { const s = folder(nm); fo.sub.push(s); log.folders.push(nm); return s; },
+    };
+    folders[id] = fo;
+    return fo;
+  };
+  const folders = {};
+  const tpl = file('template');
+  docsById[tpl.id] = new FakeDoc(opts.templateText || 'CERT {{NAME}} | {{EVENT}} | {{TOPIC}} | {{PRESENTED_BY}} | {{DATE}} | {{LOCATION}} | {{PDH}} | {{CERT_ID}} | {{SIGNER}}');
+  files[tpl.id] = tpl;
+  const root = folder('APWA PDH Certificates');
+  const ui = {
+    alerts: log.alerts,
+    Button: { YES: 'YES', NO: 'NO', OK: 'OK' }, ButtonSet: { YES_NO: 'YES_NO', OK: 'OK' },
+    alert(...a) { log.alerts.push(a.filter(x => typeof x === 'string').join(' | ')); return opts.answer || 'YES'; },
+    showModalDialog(h, t) { log.dialog = { html: h.html, title: t }; },
+    createMenu() { const m = { addItem: () => m, addSeparator: () => m, addToUi: () => { log.menu = true; } }; return m; },
+  };
+  const g = {
+    SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null }) },
+    LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
+    ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
+    Utilities: {
+      formatDate(d, tz, f) {
+        const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'long', day: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+        const mm = String(new Date(Date.parse(p.month + ' 1, 2000')).getMonth() + 1).padStart(2, '0');
+        return f.replace('yyyy', p.year).replace('MMMM', p.month).replace('MM', mm).replace('dd', p.day.padStart(2, '0')).replace(/\bd\b/, p.day);
+      },
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+    },
+    DriveApp: {
+      getFileById: id => { if (!files[id]) throw new Error('no file ' + id); return files[id]; },
+      getFolderById: id => { if (!folders[id]) throw new Error('no folder ' + id); return folders[id]; },
+      createFolder: nm => folder(nm),
+    },
+    DocumentApp: { openById: id => docsById[id], create: nm => { const f = file(nm); docsById[f.id] = new FakeDoc(''); files[f.id] = f; log.docs.push(nm); return { getId: () => f.id, getBody: () => ({}) }; } },
+    GmailApp: {
+      createDraft(to, subject, body, o) { log.drafts.push({ to, subject, body, o }); return { getId: () => 'd' + log.drafts.length }; },
+      sendEmail(...a) { log.sent.push(a); },
+    },
+    MimeType: { PDF: 'application/pdf' },
+    HtmlService: { createHtmlOutput: html => ({ html, setWidth() { return this; }, setHeight() { return this; } }) },
+    Session: { getScriptTimeZone: () => 'America/Los_Angeles' },
+    console,
+  };
+  return { g, log, tpl, root, files, folders };
+}
+
+export function loadGs(names, globals) {
+  const ctx = vm.createContext({ ...globals });
+  for (const nm of names) vm.runInContext(fs.readFileSync(path.join(BUILD, nm), 'utf8'), ctx, { filename: nm });
+  return ctx;
+}
