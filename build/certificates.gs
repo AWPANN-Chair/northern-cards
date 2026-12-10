@@ -48,6 +48,7 @@ function onOpen() {
     .addItem('Make certificates only (no email)', 'certMakePdfOnly')
     .addSeparator()
     .addItem('Preview a sample certificate', 'certSample')
+    .addItem('Rebuild certificate template', 'certRebuildTemplate')
     .addItem('Set up certificates', 'certSetup')
     .addToUi();
 }
@@ -212,7 +213,7 @@ function certSetup() {
   let tpl = null;
   try { tpl = DriveApp.getFileById(certIdOf_(s['Template document'])); } catch (e) { tpl = null; }
   if (!tpl) {
-    tpl = DriveApp.getFileById(certMakeTemplate_());
+    tpl = DriveApp.getFileById(certMakeTemplate_(folder));
     tpl.moveTo(folder);
     certSetSetting_('Template document', 'https://docs.google.com/document/d/' + tpl.getId() + '/edit');
   }
@@ -223,43 +224,80 @@ function certSetup() {
     'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);
 }
 
-// A landscape letter Google Doc with placeholders. The chair can restyle it freely.
-function certMakeTemplate_() {
+// A landscape letter Google Doc with placeholders, sized to fill the page (checked with a two-line topic).
+// The chair can restyle it freely. A signature image named signature.png (or .jpg) in the certificates folder
+// goes above the signature line; it stays in the chapter's Drive and is never published.
+const CERT_SIGNATURE_FILES = ['signature.png', 'signature.jpg', 'signature.jpeg'];
+
+function certSignature_(folder) {
+  for (let i = 0; i < CERT_SIGNATURE_FILES.length; i++) {
+    const it = folder.getFilesByName(CERT_SIGNATURE_FILES[i]);
+    if (it.hasNext()) return it.next().getBlob();
+  }
+  return null;
+}
+
+function certMakeTemplate_(folder) {
   const doc = DocumentApp.create('APWA PDH certificate template');
   const body = doc.getBody();
-  body.setPageWidth(792).setPageHeight(612).setMarginTop(42).setMarginBottom(36).setMarginLeft(60).setMarginRight(60);
+  body.setPageWidth(792).setPageHeight(612).setMarginTop(34).setMarginBottom(30).setMarginLeft(54).setMarginRight(54);
   const C = DocumentApp.HorizontalAlignment.CENTER;
   const first = body.getParagraphs()[0];
-  first.setAlignment(C).setSpacingAfter(6);
+  first.setAlignment(C).setSpacingBefore(0).setSpacingAfter(6);
+  const image = function (p, blob, h) {
+    const img = p.appendInlineImage(blob);
+    img.setWidth(Math.round(img.getWidth() * h / img.getHeight())).setHeight(h);
+    return img;
+  };
   try {
     const res = UrlFetchApp.fetch(CERT_LOGO, { muteHttpExceptions: true });
-    if (res.getResponseCode() === 200) {
-      const img = first.appendInlineImage(res.getBlob());
-      const h = 64;
-      img.setWidth(Math.round(img.getWidth() * h / img.getHeight())).setHeight(h);
-    }
+    if (res.getResponseCode() === 200) image(first, res.getBlob(), 70);
   } catch (e) { /* no logo: the chair can insert one */ }
   const navy = '#1B3A6B', gray = '#5A6882', orange = '#D9481F', teal = '#0E8FB0';
-  const add = function (text, size, color, bold, before, after) {
-    const p = body.appendParagraph(text).setAlignment(C).setSpacingBefore(before || 0).setSpacingAfter(after || 0).setLineSpacing(1);
+  const add = function (text, size, color, bold, after) {
+    const p = body.appendParagraph(text).setAlignment(C).setSpacingBefore(0).setSpacingAfter(after || 0).setLineSpacing(1);
     p.editAsText().setFontFamily('Arial').setFontSize(size).setForegroundColor(color).setBold(!!bold);
     return p;
   };
-  add('CERTIFICATE OF ATTENDANCE', 13, orange, true, 0, 2);
-  add('Professional Development Hours', 26, navy, true, 0, 14);
-  add('This certifies that', 11, gray, false, 0, 4);
-  add('{{NAME}}', 30, navy, true, 0, 10);
-  add('attended the presentation', 11, gray, false, 0, 4);
-  add('{{TOPIC}}', 17, navy, true, 0, 2);
-  add('{{PRESENTED_BY}}', 11, gray, false, 0, 8);
-  add('{{EVENT}}  ·  {{DATE}}  ·  {{LOCATION}}', 11, gray, false, 0, 12);
-  add('Professional development hours earned: {{PDH}}', 15, teal, true, 0, 26);
-  add('________________________________________', 11, gray, false, 0, 2);
-  add('{{SIGNER}}, {{SIGNER_TITLE}}', 11, navy, true, 0, 0);
-  add('{{PROVIDER}}', 10, gray, false, 0, 14);
-  add('Certificate {{CERT_ID}}  ·  Issued {{ISSUED}}', 8, '#9AA6BA', false, 0, 0);
+  add('CERTIFICATE OF ATTENDANCE', 15, orange, true, 4);
+  add('Professional Development Hours', 30, navy, true, 12);
+  add('This certifies that', 14, gray, false, 6);
+  add('{{NAME}}', 38, navy, true, 10);
+  add('attended the presentation', 14, gray, false, 6);
+  add('{{TOPIC}}', 21, navy, true, 4);
+  add('{{PRESENTED_BY}}', 14, gray, false, 10);
+  add('{{EVENT}}', 13, gray, false, 2);
+  add('{{DATE}}  ·  {{LOCATION}}', 13, gray, false, 12);
+  add('Professional development hours earned: {{PDH}}', 19, teal, true, 8);
+  const sig = folder ? certSignature_(folder) : null;
+  if (sig) image(body.appendParagraph('').setAlignment(C).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1), sig, 50);
+  else add(' ', 14, gray, false, 26);   // room to sign by hand
+  add('______________________________________', 14, gray, true, 2);
+  add('{{SIGNER}}, {{SIGNER_TITLE}}', 14, navy, true, 0);
+  add('{{PROVIDER}}', 12, gray, false, 12);
+  add('Certificate {{CERT_ID}}  ·  Issued {{ISSUED}}', 9, '#9AA6BA', false, 0);
   doc.saveAndClose();
   return doc.getId();
+}
+
+// Menu: makes a new template with the current design (and signature.png, if it is in the folder).
+// The old template is kept, renamed "(old ...)", in case it had hand edits.
+function certRebuildTemplate() {
+  const ui = SpreadsheetApp.getUi();
+  const s = certSettings_();
+  let folder = null;
+  try { folder = DriveApp.getFolderById(certIdOf_(s['Certificates folder'])); } catch (e) { folder = null; }
+  if (!folder) { ui.alert('Run APWA PDH > Set up certificates first.'); return; }
+  const sig = certSignature_(folder);
+  const go = ui.alert('Rebuild the certificate template?',
+    'Makes a new template with the current design' + (sig ? ' and the signature image in the certificates folder' : '. No signature.png was found in the certificates folder, so the signature line is left blank to sign by hand') +
+    '.\n\nThe current template is kept, renamed "(old)". Certificates already made do not change.', ui.ButtonSet.YES_NO);
+  if (go !== ui.Button.YES) return;
+  try { const old = DriveApp.getFileById(certIdOf_(s['Template document'])); old.setName(old.getName() + ' (old ' + certDay_(new Date()) + ')'); } catch (e) { /* no old template */ }
+  const tpl = DriveApp.getFileById(certMakeTemplate_(folder));
+  tpl.moveTo(folder);
+  certSetSetting_('Template document', 'https://docs.google.com/document/d/' + tpl.getId() + '/edit');
+  ui.alert('New template ready', 'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);
 }
 
 // ---------- Prepare ----------

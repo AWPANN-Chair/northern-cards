@@ -181,6 +181,39 @@ test('make without Square details still works and reports blank topics', () => {
   assert.doesNotMatch(w.log.alerts.at(-1), /Filled in/);
 });
 
+test('rebuild template: bigger layout with the signature from the Drive folder; old template kept', () => {
+  const w = world();
+  w.addFile(w.root, 'signature.png', 'SIGNATURE');
+  w.gs.certRebuildTemplate();
+  const doc = w.log.docs.at(-1);
+  const texts = doc.paras.map(p => p.text);
+  for (const ph of ['{{NAME}}', '{{TOPIC}}', '{{PRESENTED_BY}}', '{{EVENT}}', '{{DATE}}  ·  {{LOCATION}}', 'Professional development hours earned: {{PDH}}', '{{SIGNER}}, {{SIGNER_TITLE}}', '{{PROVIDER}}', 'Certificate {{CERT_ID}}  ·  Issued {{ISSUED}}'])
+    assert.ok(texts.includes(ph), 'template has ' + ph);
+  assert.equal(doc.paras.find(p => p.text === '{{NAME}}').size, 38);
+  assert.deepEqual([doc.page.setPageWidth, doc.page.setPageHeight, doc.page.setMarginLeft], [792, 612, 54]);
+  const imgs = doc.paras.flatMap(p => p.images.map(i => [i.blob.data, i.h]));
+  assert.deepEqual(imgs, [['LOGO', 70], ['SIGNATURE', 50]]);
+  const sigAt = doc.paras.findIndex(p => p.images.some(i => i.blob.data === 'SIGNATURE'));
+  assert.match(doc.paras[sigAt + 1].text, /^_+$/, 'signature sits right above the line');
+  assert.match(w.tpl.getName(), /^template \(old \d{4}-\d{2}-\d{2}\)$/);
+  const setting = w.ss.getSheetByName('PDH Settings').rows.find(r => r[0] === 'Template document')[1];
+  assert.ok(!setting.includes(w.tpl.id), 'setting now points to the new template');
+  assert.match(w.log.alerts.at(-1), /New template ready/);
+});
+
+test('rebuild template without a signature leaves room to sign by hand; answering No changes nothing', () => {
+  const w = world();
+  w.gs.certRebuildTemplate();
+  const doc = w.log.docs.at(-1);
+  assert.deepEqual(doc.paras.flatMap(p => p.images.map(i => i.blob.data)), ['LOGO']);
+  assert.match(w.log.alerts[0], /No signature\.png was found/);
+  const n = world({ answer: 'NO' });
+  n.addFile(n.root, 'signature.png', 'SIG');
+  n.gs.certRebuildTemplate();
+  assert.equal(n.log.docs.length, 0);
+  assert.equal(n.tpl.getName(), 'template');
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();
