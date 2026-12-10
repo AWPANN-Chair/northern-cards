@@ -414,12 +414,23 @@ function certPdf_(tplId, folder, row, map) {
     const doc = DocumentApp.openById(copy.getId());
     [doc.getBody(), doc.getHeader(), doc.getFooter()].forEach(function (sec) {
       if (!sec) return;
-      Object.keys(map).forEach(function (k) { sec.replaceText('\\{\\{' + k + '\\}\\}', String(map[k])); });
+      Object.keys(map).forEach(function (k) { certReplace_(sec, '\\{\\{' + k + '\\}\\}', String(map[k])); });
     });
     doc.saveAndClose();
     return folder.createFile(copy.getAs(MimeType.PDF).setName(certPdfName_(row)));
   } finally {
     copy.setTrashed(true);
+  }
+}
+
+// replaceText keeps the template's styling, but may treat $ in the new text specially, so text with $
+// (for example "$5M bond program") is put in place character for character instead.
+function certReplace_(sec, pattern, value) {
+  if (value.indexOf('$') < 0) { sec.replaceText(pattern, value); return; }
+  for (let n = 0, r = sec.findText(pattern); r && n < 100; n++, r = sec.findText(pattern)) {
+    const t = r.getElement().asText(), s = r.getStartOffset();
+    t.insertText(r.getEndOffsetInclusive() + 1, value);
+    t.deleteText(s, r.getEndOffsetInclusive());
   }
 }
 

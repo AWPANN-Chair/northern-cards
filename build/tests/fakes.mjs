@@ -13,7 +13,7 @@ export class FakeSheet {
   getLastColumn() { return this.rows.reduce((m, r) => Math.max(m, r.length), 0); }
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) { return new FakeRange(this, r, c, nr, nc); }
-  appendRow(row) { this.rows.push(row.slice()); return this; }
+  appendRow(row) { this.rows.push(Array.from(row)); return this; }
   setFrozenRows(n) { this.frozen = n; return this; }
   clearContents() { this.rows = []; return this; }
   cell(r, c) { return (this.rows[r - 1] || [])[c - 1] ?? ''; }
@@ -70,7 +70,21 @@ export function makeServices(ss, opts = {}) {
   const docsById = {};
   class FakeDoc {
     constructor(text) { this.text = text; }
-    getBody() { const d = this; return { replaceText(pat, rep) { d.text = d.text.replace(new RegExp(pat, 'g'), () => rep); } }; }
+    getBody() {
+      const d = this;
+      return {
+        replaceText(pat, rep) { d.text = d.text.replace(new RegExp(pat, 'g'), rep); },   // like Docs, $ is not literal here
+        findText(pat) {
+          const m = new RegExp(pat).exec(d.text);
+          if (!m) return null;
+          const text = {
+            insertText(at, s) { d.text = d.text.slice(0, at) + s + d.text.slice(at); },
+            deleteText(a, b) { d.text = d.text.slice(0, a) + d.text.slice(b + 1); },
+          };
+          return { getElement: () => ({ asText: () => text }), getStartOffset: () => m.index, getEndOffsetInclusive: () => m.index + m[0].length - 1 };
+        },
+      };
+    }
     getHeader() { return null; }
     getFooter() { return null; }
     saveAndClose() {}
