@@ -136,12 +136,15 @@ const analytics = gc
   ? '<script>window.goatcounter={no_onload:true};window.GC_ON=1;window.GC_CODE="' + gc + '"</script>\n<script data-goatcounter="https://' + gc + '.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>'
   : '';
 const json = v => JSON.stringify(v).replace(/</g, '\\x3c');
+const checkin = str(cfg.checkin_url);
+if (checkin && !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(checkin)) throw new Error('officers.yml: checkin_url should look like https://script.google.com/macros/s/.../exec');
 const pub = officers.map(({ vcard, ...o }) => o);
 const page = read('build/template.html')
   .replace('{{ANALYTICS}}', () => analytics)
   .replace('{{TERM}}', () => str(cfg.term).replace(/[<&]/g, ''))
   .replace('/*OFFICERS*/[]', () => json(pub))
-  .replace('/*EVENTS*/[]', () => json(events));
+  .replace('/*EVENTS*/[]', () => json(events))
+  .replace('/*CHECKIN*/""', () => json(checkin));
 writeIfChanged('index.html', page);
 writeIfChanged('build/card-image.out.html', read('build/card-image.html').replace('/*OFFICERS*/[]', () => json(pub)));
 writeIfChanged('build/officers.out.json', JSON.stringify(officers.map(o => ({ slug: o.slug, name: o.name, vcard: o.vcard })), null, 2) + '\n');

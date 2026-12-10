@@ -65,7 +65,7 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 
 - It opens only with the **board passphrase**. Each phone can remember it. **Lock** forgets it on that phone.
 - The list refreshes every hour from Square. It is **encrypted with the passphrase** before it is published (AES-256-GCM, key from PBKDF2-SHA256 with 1,000,000 rounds), and it is **never saved in this repository**. It exists only on the live site, as `attendees.enc.json`.
-- Check-in ticks are saved on each phone separately.
+- **Shared check-in:** when `checkin_url` in `officers.yml` is set, ticks are shared between phones through the chapter's check-in Google Sheet, refreshed every 6 seconds, with who and when. Ticks made with no signal are sent once the phone reconnects. The hourly update also copies the full list into the Sheet's **Attendees** tab. The Google script is `build/checkin.gs`; it accepts only requests that know the board passphrase, so when the passphrase changes, update its `ATTENDEES_PASSPHRASE` script property too. With `checkin_url` empty, ticks are saved on each phone only.
 - Setup and changes use two GitHub secrets on this repository: `SQUARE_TOKEN` (Square production access token) and `ATTENDEES_PASSPHRASE` (16 or more characters recommended; shorter ones work but are easier to guess). To change the passphrase, for example when a board member leaves, run `gh secret set ATTENDEES_PASSPHRASE -R AWPANN-Chair/northern-cards`, then Actions → Build cards → Run workflow. Everyone then needs the new passphrase.
 - Security depends on the passphrase. Anyone who has it can read the list, and a short or guessable one could be cracked. Use a long, random one and share it only with the board.
 

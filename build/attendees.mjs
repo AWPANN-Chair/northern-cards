@@ -153,4 +153,15 @@ if (!OUT) throw new Error('--out is required');
 const payload = { updated: new Date().toISOString(), events: events.map(e => ({ id: e.id, name: e.name, when: e.when, start: e.start, end: e.end, rows: rows.get(e.id) || [] })) };
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(encrypt(payload, PASS)));
+// Copy the list into the chapter's check-in Google Sheet ("Attendees" tab), if one is set up.
+const YAML = (await import('yaml')).default;
+const checkinUrl = String(YAML.parse(fs.readFileSync(path.join(ROOT, 'officers.yml'), 'utf8')).checkin_url || '').trim();
+if (checkinUrl) {
+  try {
+    const key = crypto.createHash('sha256').update('apwa-checkin:' + PASS, 'utf8').digest('hex');
+    const r = await fetch(checkinUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'roster', key, events: payload.events }) });
+    const j = await r.json().catch(() => ({}));
+    console.log(j.ok ? 'Google Sheet updated' : 'WARNING: Google Sheet did not accept the list (' + (j.error || r.status) + ')');
+  } catch (e) { console.log('WARNING: could not reach the Google Sheet: ' + e.message); }
+}
 console.log('attendee list updated: ' + payload.events.map(e => e.rows.length + ' registrations').join(', '));

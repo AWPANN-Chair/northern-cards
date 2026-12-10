@@ -17,6 +17,10 @@ events_site: "https://apwa-northern-nevada.square.site"
 # Leave as "" to turn counting off.
 goatcounter: "apwann-chair"
 
+# Google Apps Script web app that shares check-ins between phones in the Attendees tab
+# (the chapter's check-in Google Sheet). Leave as "" for check-ins saved on each phone only.
+checkin_url: ""
+
 officers:
   - name: "Randall Rice"
     credentials: "PE"
