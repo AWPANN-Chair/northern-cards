@@ -28,7 +28,7 @@ const E=/*EVENT*/{};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const panel=cls=>'<section class="panel '+cls+'"><div class="head"><img src="../assets/logo.png" alt=""><div><div class="k">Welcome · APWA Northern Branch</div><h1>'+esc(E.name)+'</h1><div class="when">'+esc(E.when)+'</div>'+(E.where?'<div class="where">'+esc(E.where)+'</div>':'')+'</div></div>'+
  '<div class="qrs"><div class="q"><div class="tile"><img src="../Register_QR_NorthernBranch.png"></div><h2>Register for next month</h2><p>Scan to sign up for the next luncheon</p></div>'+
- '<div class="q"><div class="tile"><img src="../APWA_Northern_Nevada_QR.png"></div><h2>Join the listserv</h2><p>Scan to email Randy your request</p></div>'+
+ '<div class="q"><div class="tile"><img src="../APWA_Northern_Nevada_QR.png"></div><h2>Join the listserv</h2><p>Scan to email the Branch Chair your request</p></div>'+
  '<div class="q"><div class="tile"><img src="../Sponsor_QR_NorthernBranch.png"></div><h2>Sponsor a luncheon</h2><p>Scan to email Frankie</p></div></div></section>';
 document.getElementById('r').innerHTML=panel('top')+'<div class="fold"></div><div class="foldnote">fold here</div>'+panel('bottom');
 </script></body></html>

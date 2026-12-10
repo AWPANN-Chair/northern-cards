@@ -14,7 +14,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - Your name, title, company, and address.
 - Call and Email buttons, each with a Copy button. If a button does nothing on your device, use Copy.
 - **Save contact** QR code: the other person scans it with their phone camera and taps Add Contact.
-- **Join the listserv** QR code: scanning it opens an email to Randy asking to join the Northern Nevada Branch listserv. The message starts with "Name: [INSERT NAME]". The sender replaces that with their name and sends it.
+- **Join the listserv** QR code: scanning it opens an email to the Branch Chair (APWANN.Chair@gmail.com) asking to join the Northern Nevada Branch listserv. The message starts with "Name: [INSERT NAME]". The sender replaces that with their name and sends it.
 - **Sponsor a luncheon** QR code: scanning it opens an email to Frankie Vigil asking about sponsoring an APWA monthly luncheon, with blanks for name, company, and phone. The image is `Sponsor_QR_NorthernBranch.png`.
 
 ## Put your card on your phone's home screen
@@ -40,7 +40,7 @@ Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`,
 ## Good to know
 
 - Contact details come from nevada.apwa.org. Frankie Vigil's card shows only an email because no phone or address is listed.
-- The Join the listserv code emails Randy for every card.
+- The Join the listserv code emails APWANN.Chair@gmail.com for every card, so it does not change when the chair changes. To change the address or wording: `cd build && node make-listserv-qr.mjs` (edit the address at the top of that file first).
 - Phone-based business card apps such as Blinq and HiHello are an alternative if officers want Apple Wallet or Google Wallet cards. They do not include the listserv QR code.
 
 ## Next branch event

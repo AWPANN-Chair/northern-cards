@@ -25,7 +25,7 @@ For each Google and GitHub account, before handing over:
 ## 3. Each new term (checklist)
 
 - [ ] **officers.yml:** set `term:` and update the officers (names, roles, companies, phones, emails). The cards rebuild on their own.
-- [ ] **Join the listserv QR** (`APWA_Northern_Nevada_QR.png`): it opens an email to the chair. Point it at the chapter address, or the new chair's, and update the "email Randy" wording in `index.html` and `build/card-image.html`.
+- [ ] **Join the listserv QR** (`APWA_Northern_Nevada_QR.png`): it emails APWANN.Chair@gmail.com, so nothing to change. Just keep watching that inbox for join requests.
 - [ ] **Sponsor QR** (`Sponsor_QR_NorthernBranch.png`): emails the sponsorship contact. Update if that person changes.
 - [ ] **PDH certificates:** on the Sheet's **PDH Settings** tab, change **Signed by** and **Signer title**. In the certificates Drive folder, replace `signature.png` with the new chair's signature (transparent PNG). Run **APWA PDH > Preview a sample certificate** to check.
 - [ ] **Email wording:** the certificate email message on PDH Settings, and the new chair's Gmail signature in APWANN.Chair (Gmail > Settings > Signature; the drafts use it).
