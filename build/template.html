@@ -66,6 +66,24 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .regq img{display:block;width:100%;height:auto}
 .regq h2{font-size:18px;margin:12px 0 2px;font-weight:600}
 .regq p{margin:0 auto;font-size:13.5px;color:var(--muted);max-width:32ch}
+.tabs a.lock{background:transparent;border:1px dashed var(--navy);color:var(--navy)}
+.tabs a.lock[aria-current="true"]{background:var(--navy);color:var(--bg);border-style:solid}
+.att .af{display:grid;gap:8px;margin-top:14px}
+.att input[type=search],.att input[type=password],.att select{font:inherit;font-size:15px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
+.att .chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.att .asum{margin:12px 0 4px;font-size:13.5px;color:var(--muted)}
+.att ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.att li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.att li.in{opacity:.55}
+.att li input{width:22px;height:22px;margin-top:2px;flex:none;accent-color:var(--navy)}
+.att .nm{font-weight:600}
+.att .mt{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.att .tag{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;margin:3px 4px 0 0;background:var(--chip);color:var(--chipfg)}
+.att .tag.d{background:#FDE7DF;color:#8A2A0C}
+.att .abtn{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.att .err{color:var(--accent);font-size:14px;min-height:1.2em;margin:6px 0 0}
+.att.sample .role::after{content:" · SAMPLE DATA";color:var(--accent)}
+body.attv #ev,body.attv #regq{display:none!important}
 .views{margin:14px 0 0;text-align:center;font-size:12.5px;color:var(--muted)}
 .foot{margin:18px 4px 0;font-size:12.5px;color:var(--muted);text-align:center}
 @media (max-width:420px){h1{font-size:38px}}
@@ -101,9 +119,10 @@ function wireQ(){const t=$('#qtrack');if(!t)return;const pills=[...document.quer
 }
 let shown='';
 function render(m){
+  document.body.classList.remove('attv');
   try{localStorage.setItem('apwa-card',m.slug)}catch(_){}
   if(shown!==m.slug){shown=m.slug;track('card/'+m.slug)}
-  $('#tabs').innerHTML=M.map(x=>`<a href="#${x.slug}" data-s="${x.slug}" ${x.slug===m.slug?'aria-current="true"':''}>${esc(x.name.split(' ')[0])} ${esc(x.name.split(' ').slice(-1)[0][0])}.</a>`).join('');
+  $('#tabs').innerHTML=tabsHtml(m.slug);
   const rows=[];
   if(m.tel)rows.push(['Phone',m.tel,'tel:'+m.tel.replace(/[^\d+]/g,''),'Call']);
   rows.push(['Email',m.email,'mailto:'+m.email,'Email']);
@@ -146,11 +165,107 @@ function showEvent(){
   box.hidden=false;
   $('#regq').hidden=false;
 }
-function go(){render(cur())}
+
+// ---- Attendees tab (board only; the list is encrypted with the board passphrase) ----
+let ATT=null;
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}
+function stored(k){try{return localStorage.getItem(k)}catch(_){return null}}
+async function unlock(pass){
+  const r=await fetch('attendees.enc.json',{cache:'no-store'});
+  if(!r.ok)throw new Error(r.status===404?'notset':'net');
+  const j=await r.json();
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(j.salt),iterations:j.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  let pt;try{pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(j.iv)},key,b64(j.data))}catch(_){throw new Error('pass')}
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function tabsHtml(cur){
+  return M.map(function(x){return '<a href="#'+x.slug+'" data-s="'+x.slug+'"'+(x.slug===cur?' aria-current="true"':'')+'>'+esc(x.name.split(' ')[0])+' '+esc(x.name.split(' ').slice(-1)[0][0])+'.</a>'}).join('')
+    +'<a href="#attendees" data-s="attendees" class="lock"'+(cur==='attendees'?' aria-current="true"':'')+'>Attendees</a>';
+}
+function renderAttendees(){
+  document.body.classList.add('attv');
+  $('#tabs').innerHTML=tabsHtml('attendees');
+  if(!ATT){
+    $('#card').innerHTML='<article class="card att"><div class="role">Board only</div><h1>Attendees</h1>'
+      +'<p class="addr">Who has registered for the branch events on Square. Enter the board passphrase to open the list.</p>'
+      +'<form id="af" class="af"><input type="password" id="ap" autocomplete="current-password" placeholder="Board passphrase" required>'
+      +'<label class="chk"><input type="checkbox" id="ar" checked> Remember on this phone</label>'
+      +'<button class="act" type="submit">Open list</button></form><p class="err" id="aerr"></p></article>';
+    const saved=stored('apwa-att-pass');
+    const tryOpen=function(p,remember){
+      $('#aerr').textContent='Opening…';
+      unlock(p).then(function(d){ATT=d;if(remember)store('apwa-att-pass',p);renderAttendees()})
+      .catch(function(e){
+        if(e.message==='pass'){store('apwa-att-pass',null);$('#aerr').textContent='That passphrase did not work.'}
+        else if(e.message==='notset'){$('#aerr').textContent='The attendee list is not set up yet.'}
+        else{$('#aerr').textContent='Could not load the list. Check your connection and try again.'}
+      });
+    };
+    $('#af').addEventListener('submit',function(e){e.preventDefault();tryOpen($('#ap').value,$('#ar').checked)});
+    if(saved)tryOpen(saved,true);
+    return;
+  }
+  const now=Date.now();
+  const evs=ATT.events||[];
+  let sel=stored('apwa-att-ev');
+  if(!evs.some(function(e){return e.id===sel})){const up=evs.find(function(e){return Date.parse(e.end)>now});sel=(up||evs[0]||{}).id}
+  const types=[...new Set(evs.flatMap(function(e){return e.rows.map(function(r){return r.type})}).filter(Boolean))].sort();
+  const upd=new Date(ATT.updated).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  $('#card').innerHTML='<article class="card att'+(ATT.sample?' sample':'')+'"><div class="role">Board only · Updated '+esc(upd)+'</div><h1>Attendees</h1>'
+    +(evs.length?'':'<p class="addr">No upcoming events.</p>')
+    +'<div class="af"><select id="ae" aria-label="Event">'+evs.map(function(e){return '<option value="'+esc(e.id)+'"'+(e.id===sel?' selected':'')+'>'+esc(e.name)+' ('+esc(e.when.split(' · ')[0])+')</option>'}).join('')+'</select>'
+    +'<input type="search" id="aq" placeholder="Search names, email, dietary" aria-label="Search">'
+    +'<select id="at" aria-label="Ticket type"><option value="">All ticket types</option>'+types.map(function(t){return '<option>'+esc(t)+'</option>'}).join('')+'</select>'
+    +'<label class="chk"><input type="checkbox" id="ad"> Dietary needs only</label>'
+    +'<label class="chk"><input type="checkbox" id="an"> Not checked in only</label></div>'
+    +'<div class="asum" id="asum"></div><ul id="alist"></ul>'
+    +'<div class="abtn"><button class="act" type="button" id="acsv">Download CSV</button><button class="act" type="button" id="alock">Lock</button></div></article>';
+  const ckKey=function(id){return 'apwa-in-'+id};
+  function list(){
+    const ev=evs.find(function(e){return e.id===$('#ae').value})||{rows:[]};
+    store('apwa-att-ev',ev.id);
+    const q=$('#aq').value.trim().toLowerCase(),t=$('#at').value,d=$('#ad').checked,n=$('#an').checked;
+    const rows=ev.rows.filter(function(r){
+      if(t&&r.type!==t)return false;
+      if(d&&!r.dietary)return false;
+      if(n&&stored(ckKey(r.id)))return false;
+      if(q&&[r.name,r.extra,r.email,r.dietary,r.buyer,r.other,r.type].join(' ').toLowerCase().indexOf(q)<0)return false;
+      return true;
+    }).sort(function(a,b){return a.name.localeCompare(b.name)});
+    const seats=ev.rows.reduce(function(s,r){return s+r.qty},0);
+    const inn=ev.rows.filter(function(r){return stored(ckKey(r.id))}).reduce(function(s,r){return s+r.qty},0);
+    const byType={};ev.rows.forEach(function(r){byType[r.type||'Other']=(byType[r.type||'Other']||0)+r.qty});
+    $('#asum').textContent=ev.rows.length+' registrations · '+seats+' seats · '+Object.keys(byType).map(function(k){return k+' '+byType[k]}).join(' · ')+' · '+inn+' checked in'+(rows.length!==ev.rows.length?' · showing '+rows.length:'');
+    $('#alist').innerHTML=rows.map(function(r){
+      const c=stored(ckKey(r.id));
+      return '<li'+(c?' class="in"':'')+'><input type="checkbox" data-in="'+esc(r.id)+'"'+(c?' checked':'')+' aria-label="Checked in"><div>'
+        +'<div class="nm">'+esc(r.name)+(r.qty>1?' <span class="mt">+'+(r.qty-1)+'</span>':'')+'</div>'
+        +(r.extra?'<div class="mt">With: '+esc(r.extra)+'</div>':'')
+        +(r.type?'<span class="tag">'+esc(r.type)+'</span>':'')+(r.dietary?'<span class="tag d">'+esc(r.dietary)+'</span>':'')
+        +((r.email||r.phone||r.buyer)?'<div class="mt">'+esc([r.buyer?'Bought by '+r.buyer:'',r.email,r.phone].filter(Boolean).join(' · '))+'</div>':'')
+        +(r.other?'<div class="mt">'+esc(r.other)+'</div>':'')+'</div></li>';
+    }).join('')||'<li><div class="mt">Nobody matches.</div></li>';
+  }
+  ['ae','at','ad','an'].forEach(function(id){$('#'+id).addEventListener('change',list)});
+  $('#aq').addEventListener('input',list);
+  $('#alist').addEventListener('change',function(e){const id=e.target.dataset.in;if(id){store(ckKey(id),e.target.checked?'1':null);list()}});
+  $('#alock').addEventListener('click',function(){ATT=null;store('apwa-att-pass',null);renderAttendees()});
+  $('#acsv').addEventListener('click',function(){
+    const ev=evs.find(function(e){return e.id===$('#ae').value})||{rows:[],name:'event'};
+    const cols=['name','extra','qty','type','dietary','buyer','email','phone','other','created'];
+    const cell=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+    const csv=[cols.concat(['checked_in']).join(',')].concat(ev.rows.map(function(r){return cols.map(function(k){return cell(r[k])}).concat([stored(ckKey(r.id))?'yes':'']).join(',')})).join('\r\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=(ev.name||'attendees').replace(/[^\w]+/g,'-')+'.csv';a.click();
+  });
+  list();
+}
+function go(){if(location.hash==='#attendees')renderAttendees();else render(cur())}
 addEventListener('hashchange',go);
 document.addEventListener('click',e=>{
   const a=e.target.closest('a[data-s]');
-  if(a){e.preventDefault();try{history.replaceState(null,'','#'+a.dataset.s)}catch(_){}render(M.find(m=>m.slug===a.dataset.s));return}
+  if(a){e.preventDefault();try{history.replaceState(null,'','#'+a.dataset.s)}catch(_){}if(a.dataset.s==='attendees')renderAttendees();else render(M.find(m=>m.slug===a.dataset.s));return}
   const t=e.target.closest('a[data-t]');if(t)track('event/'+t.dataset.t,true);
   const b=e.target.closest('button.copy');
   if(b){const t=b.dataset.c;const done=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1400)};

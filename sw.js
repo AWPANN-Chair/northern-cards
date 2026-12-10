@@ -1,5 +1,5 @@
 // Generated from build/sw.template.js. Lets the cards open with no signal after the first visit.
-const V = 'cards-27a90e070134';
+const V = 'cards-ca1fba3d71a3';
 const CORE = ["./","index.html","APWA_Northern_Nevada_QR.png","Sponsor_QR_NorthernBranch.png","Register_QR_NorthernBranch.png","assets/logo.png","assets/icon-180.png"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -13,6 +13,11 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
+    if (u.pathname.endsWith('.json')) {
+      // Data files (the attendee list): newest when online, last saved copy when offline.
+      e.respondWith(fetch(r).then(res => put(r, res)).catch(() => caches.match(r, { ignoreSearch: true })));
+      return;
+    }
     if (r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('.html')) {
       // Newest page when online; the saved page when the network is gone or slower than 3 s.
       const saved = () => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('index.html'));

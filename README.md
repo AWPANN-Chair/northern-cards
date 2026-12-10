@@ -59,6 +59,16 @@ For every upcoming event, a printable table tent is made automatically at https:
 
 The green code skips any event that has already started. So at a luncheon, scanning it opens registration for the following one.
 
+## Attendees tab (board only)
+
+The last tab, **Attendees**, lists everyone registered for each upcoming event on Square Online: attendee name, additional attendees, ticket type, dietary restrictions, and the buyer's email. It has search, filters (event, ticket type, dietary needs only, not checked in only), a headcount by ticket type, check-in tick boxes, and a CSV download.
+
+- It opens only with the **board passphrase**. Each phone can remember it. **Lock** forgets it on that phone.
+- The list refreshes every hour from Square. It is **encrypted with the passphrase** before it is published (AES-256-GCM, key from PBKDF2-SHA256 with 600,000 rounds), and it is **never saved in this repository**. It exists only on the live site, as `attendees.enc.json`.
+- Check-in ticks are saved on each phone separately.
+- Setup and changes use two GitHub secrets on this repository: `SQUARE_TOKEN` (Square production access token) and `ATTENDEES_PASSPHRASE` (at least 16 characters; four random words works well). To change the passphrase, for example when a board member leaves, run `gh secret set ATTENDEES_PASSPHRASE -R AWPANN-Chair/northern-cards`, then Actions → Build cards → Run workflow. Everyone then needs the new passphrase.
+- Security depends on the passphrase. Anyone who has it can read the list, and a short or guessable one could be cracked. Use a long, random one and share it only with the board.
+
 ## Works without signal
 
 After a card has been opened once, it opens again with no internet connection (for example in a basement meeting room). If someone opens the page with no personal link, it shows the last card they viewed.
@@ -83,5 +93,5 @@ The address stays the same, so officers do not need to redo their home screen ic
 
 - `build/build.mjs` reads `officers.yml` and the Square events, and writes `index.html`, `sw.js`, `events.json`, and `events/*.ics`. Don't edit those generated files directly; edit `build/template.html` instead.
 - `build/render.mjs` screenshots `build/card-image.html` for each officer into `APWA_Card_*.png` and checks every QR code.
-- `.github/workflows/build-cards.yml` runs both on every change and daily. GitHub pauses scheduled runs after 60 days with no activity in the repository. If the event box stops updating, open Actions → Build cards → Enable workflow.
+- `.github/workflows/build-cards.yml` runs on every push and every hour, then publishes the site (GitHub Pages is set to deploy from Actions). GitHub pauses scheduled runs after 60 days with no activity in the repository. If the event box stops updating, open Actions → Build cards → Enable workflow.
 - To run locally: `cd build && npm ci && node build.mjs && node render.mjs` (set `CHROME_PATH` to a Chrome or Edge executable).

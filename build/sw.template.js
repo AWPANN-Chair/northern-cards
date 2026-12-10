@@ -13,6 +13,11 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
+    if (u.pathname.endsWith('.json')) {
+      // Data files (the attendee list): newest when online, last saved copy when offline.
+      e.respondWith(fetch(r).then(res => put(r, res)).catch(() => caches.match(r, { ignoreSearch: true })));
+      return;
+    }
     if (r.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('.html')) {
       // Newest page when online; the saved page when the network is gone or slower than 3 s.
       const saved = () => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('index.html'));

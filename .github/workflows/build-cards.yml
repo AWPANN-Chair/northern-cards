@@ -1,29 +1,27 @@
 name: Build cards
 
-# Rebuilds the card page and the backup images when officers.yml (or the build files) change,
-# and once a day to pick up new events from Square Online (event box, register page, table tents).
+# Rebuilds the card page, backup images, event box, register page and table tents, refreshes the
+# encrypted attendee list from Square, and publishes the site. Runs on every push and every hour.
 on:
   push:
     branches: [main]
-    paths:
-      - officers.yml
-      - build/**
-      - assets/**
-      - APWA_Northern_Nevada_QR.png
-      - Sponsor_QR_NorthernBranch.png
-      - Register_QR_NorthernBranch.png
-      - .github/workflows/build-cards.yml
   schedule:
-    - cron: "17 13 * * *"   # every day around 5-6 AM Pacific
+    - cron: "17 * * * *"   # every hour: attendee list; events, register page and tents also refresh
   workflow_dispatch:
     inputs:
       force:
-        description: Re-render the card images even if nothing changed
+        description: Re-render the card images and table tents even if nothing changed
+        type: boolean
+        default: false
+      inspect:
+        description: Print the structure of the Square registrations (field labels and counts only, no personal data)
         type: boolean
         default: false
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: build-cards
@@ -32,6 +30,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -62,3 +63,25 @@ jobs:
           if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
           git commit -m "Rebuild cards"
           git push
+      - name: Inspect Square registrations (structure only)
+        if: ${{ inputs.inspect }}
+        run: node attendees.mjs --inspect
+        working-directory: build
+        env:
+          SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
+      - name: Attendee list (encrypted, never committed)
+        run: node attendees.mjs --out "$RUNNER_TEMP/extra/attendees.enc.json"
+        working-directory: build
+        env:
+          SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
+          ATTENDEES_PASSPHRASE: ${{ secrets.ATTENDEES_PASSPHRASE }}
+      - name: Assemble site
+        run: |
+          mkdir -p _site
+          git ls-files -z | grep -zv -E '^(build/|\.github/|\.git)' | xargs -0 cp --parents -t _site
+          if [ -d "$RUNNER_TEMP/extra" ]; then cp -r "$RUNNER_TEMP/extra/." _site/; fi
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
