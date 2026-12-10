@@ -70,6 +70,7 @@ jobs:
         env:
           SQUARE_TOKEN: ${{ secrets.SQUARE_TOKEN }}
       - name: Attendee list (encrypted, never committed)
+        continue-on-error: true   # a Square or passphrase problem must not stop the rest of the site publishing
         run: node attendees.mjs --out "$RUNNER_TEMP/extra/attendees.enc.json"
         working-directory: build
         env:
