@@ -122,7 +122,7 @@ Good to know:
 - **Make certificates only (no email)** makes the PDFs without drafts, for example to print them.
 - People who registered for an event that dropped off the Attendees tab before the newer `checkin.gs` was installed still appear (from the Check-ins tab) but without an email. Type it into the Certificates tab.
 - The certificates are records of attendance from the branch. Each attendee is responsible for reporting their hours to their licensing board.
-- **Handing over to the next chair:** the Sheet, its Apps Script, the Drive folder and the Gmail drafts all belong to the chapter Google account, not a personal one. Share access to that account (or transfer ownership of the Sheet and the folder) along with the GitHub account.
+- **Handing over to the next chair:** see [HANDOFF.md](HANDOFF.md) for the full list of accounts, secrets and each-term changes. In short: the Sheet, its Apps Script, the Drive folder and the Gmail drafts all belong to the chapter Google account, not a personal one. Share access to that account (or transfer ownership of the Sheet and the folder) along with the GitHub account.
 - Tests: `cd build && node --test` runs `build/tests` offline against fake Google services. The Build cards workflow runs them on every build.
 
 ## Works without signal
