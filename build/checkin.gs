@@ -99,10 +99,21 @@ function roster_(events) {
         c.in ? 'Yes' : '', c.in ? c.by : '', c.in && c.at ? new Date(c.at) : '', r.id, ev.id]);
     });
   });
+  // Rows of events no longer listed (past luncheons) are kept, so names and emails stay for PDH certificates.
+  const all = rosterKeep_(sh.getDataRange().getValues(), events.map(function (ev) { return ev.id; }), RO_HEAD.length).concat(rows);
   sh.clearContents();
   sh.getRange(1, 1, 1, RO_HEAD.length).setValues([RO_HEAD]).setFontWeight('bold');
-  if (rows.length) sh.getRange(2, 1, rows.length, RO_HEAD.length).setValues(rows);
+  if (all.length) sh.getRange(2, 1, all.length, RO_HEAD.length).setValues(all);
   sh.setFrozenRows(1);
+}
+
+// Existing Attendees rows whose event is not in this update (Event ID is the last column), padded to width.
+function rosterKeep_(old, ids, width) {
+  if (!old.length || old[0][0] !== 'Reg #') return [];
+  const listed = {};
+  ids.forEach(function (id) { listed[String(id)] = true; });
+  return old.slice(1).filter(function (r) { const id = String(r[16] || ''); return id && !listed[id]; })
+    .map(function (r) { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
 }
 
 // Run this once from the editor (select setup, click Run) to create the tabs and grant access.
