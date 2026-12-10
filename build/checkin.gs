@@ -8,7 +8,7 @@
 const SHEET_ID = '1qJgdiyGR8y0LRa0UboV7UNMiLTg_xjlleGPmR8AGEtY';   // the chapter's check-in Google Sheet
 const SHEET_CHECKINS = 'Check-ins';
 const SHEET_ROSTER = 'Attendees';
-const CK_HEAD = ['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At'];
+const CK_HEAD = ['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated'];
 const RO_HEAD = ['Event', 'Date', 'Attendee', 'Additional attendees', 'Seats', 'Ticket', 'Dietary', 'Bought by', 'Email', 'Phone', 'Registered', 'Checked in', 'By', 'At', 'Attendee ID', 'Event ID'];
 
 function hex_(bytes) { return bytes.map(function (b) { return ('0' + ((b + 256) % 256).toString(16)).slice(-2); }).join(''); }
@@ -22,6 +22,7 @@ function sheet_(name, head) {
   const ss = SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
+  else if (sh.getLastColumn() < head.length) sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
   return sh;
 }
 
@@ -58,12 +59,15 @@ function set_(c) {
   const sh = sheet_(SHEET_CHECKINS, CK_HEAD);
   const v = sh.getDataRange().getValues();
   const at = new Date(c.at || Date.now());
-  const row = [String(c.event), String(c.eventName || ''), String(c.id), String(c.name || ''), !!c.in, String(c.by || ''), at];
+  // Unticking clears By and At; Updated keeps the time of the latest tap so the newest one wins.
+  const row = [String(c.event), String(c.eventName || ''), String(c.id), String(c.name || ''), !!c.in, c.in ? String(c.by || '') : '', c.in ? at : '', at];
   for (let i = 1; i < v.length; i++) {
     if (String(v[i][0]) === String(c.event) && String(v[i][2]) === String(c.id)) {
-      const prev = v[i][6] instanceof Date ? v[i][6].getTime() : 0;
-      if (at.getTime() >= prev) sh.getRange(i + 1, 1, 1, row.length).setValues([row]);   // newest tap wins
-      markRoster_(c.event, c.id, v[i][6] instanceof Date && at.getTime() < prev ? null : row);
+      const last = v[i][7] instanceof Date ? v[i][7] : v[i][6];
+      const prev = last instanceof Date ? last.getTime() : 0;
+      if (at.getTime() < prev) return;   // an older tap arrived late; the newer one stands
+      sh.getRange(i + 1, 1, 1, row.length).setValues([row]);
+      markRoster_(c.event, c.id, row);
       return;
     }
   }
@@ -77,7 +81,7 @@ function markRoster_(eventId, id, row) {
   if (!sh) return;
   const v = sh.getDataRange().getValues();
   for (let i = 1; i < v.length; i++) if (String(v[i][14]) === String(id) && String(v[i][15]) === String(eventId)) {
-    sh.getRange(i + 1, 12, 1, 3).setValues([[row[4] ? 'Yes' : '', row[5], row[6]]]);
+    sh.getRange(i + 1, 12, 1, 3).setValues([[row[4] ? 'Yes' : '', row[4] ? row[5] : '', row[4] ? row[6] : '']]);
     return;
   }
 }
@@ -101,7 +105,13 @@ function roster_(events) {
 
 // Run this once from the editor (select setup, click Run) to create the tabs and grant access.
 function setup() {
-  sheet_(SHEET_CHECKINS, CK_HEAD);
+  // Also tidies older rows: anyone not checked in gets By and At cleared.
+  const ck = sheet_(SHEET_CHECKINS, CK_HEAD), v = ck.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (v[i][4] !== true && (v[i][5] || v[i][6])) {
+    ck.getRange(i + 1, 6, 1, 3).setValues([['', '', v[i][7] || v[i][6] || '']]);
+  }
+  const ro = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_ROSTER);
+  if (ro) { const w = ro.getDataRange().getValues(); for (let i = 1; i < w.length; i++) if (w[i][11] !== 'Yes' && (w[i][12] || w[i][13])) ro.getRange(i + 1, 13, 1, 2).setValues([['', '']]); }
   sheet_(SHEET_ROSTER, RO_HEAD);
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');
   Logger.log(p ? 'Ready. The passphrase is set.' : 'Tabs created. Now add the ATTENDEES_PASSPHRASE script property.');
