@@ -126,6 +126,8 @@ export function makeServices(ss, opts = {}) {
         const mm = String(new Date(Date.parse(p.month + ' 1, 2000')).getMonth() + 1).padStart(2, '0');
         return f.replace('yyyy', p.year).replace('MMMM', p.month).replace('MM', mm).replace('dd', p.day.padStart(2, '0')).replace(/\bd\b/, p.day);
       },
+      base64Decode: s => Buffer.from(s, 'base64'),
+      newBlob: (data, type, name) => blob(name, data),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
     },
     DriveApp: {
@@ -135,16 +137,20 @@ export function makeServices(ss, opts = {}) {
     },
     DocumentApp: {
       HorizontalAlignment: { CENTER: 'center' },
+      PositionedLayout: { BEHIND_TEXT: 'behind' },
+      Attribute: { FONT_SIZE: 'FONT_SIZE' },
       openById: id => docsById[id],
       create: nm => {
         const f = file(nm); docsById[f.id] = new FakeDoc(''); files[f.id] = f;
         const doc = { name: nm, paras: [], page: {} };
         log.docs.push(doc);
         const para = text => {
-          const p = { text, images: [], size: null };
-          const chain = new Proxy({}, { get: (t, k) => k === 'appendInlineImage' ? (blob => { const img = { blob, w: 1704, h: 653, getWidth() { return this.w; }, getHeight() { return this.h; }, setWidth(v) { this.w = v; return this; }, setHeight(v) { this.h = v; return this; } }; p.images.push(img); return img; })
+          const p = { text, images: [], positioned: [], size: null, attrs: {}, calls: {} };
+          const chain = new Proxy({}, { get: (t, k) => k === 'addPositionedImage' ? (blob => { const img = { blob, layout: null, at: null, size: null, setLayout(l) { this.layout = l; return this; }, setLeftOffset(x) { this.at = [x, (this.at || [0, 0])[1]]; return this; }, setTopOffset(y) { this.at = [(this.at || [0, 0])[0], y]; return this; }, setWidth(w) { this.size = [w, (this.size || [0, 0])[1]]; return this; }, setHeight(h) { this.size = [(this.size || [0, 0])[0], h]; return this; } }; p.positioned.push(img); return img; })
+            : k === 'setAttributes' ? (a => { Object.assign(p.attrs, a); return chain; })
+            : k === 'appendInlineImage' ? (blob => { const img = { blob, w: 1704, h: 653, getWidth() { return this.w; }, getHeight() { return this.h; }, setWidth(v) { this.w = v; return this; }, setHeight(v) { this.h = v; return this; } }; p.images.push(img); return img; })
             : k === 'editAsText' ? (() => ({ setFontFamily() { return this; }, setFontSize(n) { p.size = n; return this; }, setForegroundColor() { return this; }, setBold() { return this; } }))
-            : () => chain });
+            : (v => { p.calls[k] = v; return chain; }) });
           doc.paras.push(p);
           return chain;
         };
@@ -164,6 +170,7 @@ export function makeServices(ss, opts = {}) {
         if (opts.details === 'fail') throw new Error('network');
         const ok = opts.details !== undefined;
         if (/logo\.png$/.test(url)) return { getResponseCode: () => 200, getBlob: () => blob('logo.png', 'LOGO') };
+        if (/certificate-border\.png$/.test(url)) return { getResponseCode: () => 200, getBlob: () => blob('border.png', 'BORDER') };
         return { getResponseCode: () => (ok ? 200 : 404), getContentText: () => JSON.stringify(opts.details || []) };
       },
     },
