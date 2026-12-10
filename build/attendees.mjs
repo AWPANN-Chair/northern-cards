@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pickEmail } from './square-email.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
@@ -71,8 +72,22 @@ async function collect() {
     if (!customers.has(id)) customers.set(id, (await sq('/customers/' + encodeURIComponent(id)).catch(() => ({}))).customer || {});
     return customers.get(id);
   }
+  // The buyer email on the order's payment, looked up only when nothing else has an address.
+  const payments = new Map();
+  async function payment(o) {
+    if (!payments.has(o.id)) {
+      let p = {};
+      for (const t of o.tenders || []) {
+        if (!t.payment_id) continue;
+        p = (await sq('/payments/' + encodeURIComponent(t.payment_id)).catch(() => ({}))).payment || {};
+        if (p.buyer_email_address) break;
+      }
+      payments.set(o.id, p);
+    }
+    return payments.get(o.id);
+  }
   const rows = new Map(events.map(e => [e.id, []]));
-  const shapes = { orders: 0, lines: 0, labels: {}, fulfillment: {}, hasCustomer: 0, returned: 0 };
+  const shapes = { orders: 0, lines: 0, labels: {}, fulfillment: {}, hasCustomer: 0, returned: 0, emailFrom: {} };
   for (const o of orders) {
     const returned = new Map();
     for (const r of o.returns || []) for (const rl of r.return_line_items || []) returned.set(rl.source_line_item_uid, (returned.get(rl.source_line_item_uid) || 0) + Number(rl.quantity || 0));
@@ -90,6 +105,9 @@ async function collect() {
       if (o.customer_id) shapes.hasCustomer++;
       const c = (!rec.email_address && o.customer_id) ? await customer(o.customer_id) : {};
       const buyer = rec.display_name || [c.given_name, c.family_name].filter(Boolean).join(' ');
+      let em = pickEmail(f, rec, c);
+      if (!em.email) em = pickEmail(f, rec, c, await payment(o));
+      shapes.emailFrom[em.from] = (shapes.emailFrom[em.from] || 0) + 1;
       rows.get(ev).push({
         id: o.id.slice(-8) + '-' + li.uid.slice(-4),
         name: pick(f, /attendee name/i) || buyer || '(no name)',
@@ -97,9 +115,9 @@ async function collect() {
         qty,
         type: li.variation_name || '',
         dietary: pick(f, /diet/i),
-        other: f.filter(([l]) => !/attendee name|additional|diet/i.test(l)).map(([l, v]) => (l ? l + ': ' : '') + v).join('; '),
+        other: f.filter(([l]) => !/attendee name|additional|diet|e-?mail/i.test(l)).map(([l, v]) => (l ? l + ': ' : '') + v).join('; '),
         buyer: buyer && buyer !== pick(f, /attendee name/i) ? buyer : '',
-        email: rec.email_address || c.email_address || '',
+        email: em.email,
         phone: rec.phone_number || c.phone_number || '',
         created: o.created_at,
         state: o.state,
@@ -144,7 +162,7 @@ if (!TOKEN) { console.log('SQUARE_TOKEN is not set; skipping the attendee list')
 const { rows, shapes } = await collect();
 if (has('--inspect')) {
   // Structure only: safe for public build logs.
-  console.log(JSON.stringify({ events: events.map(e => ({ name: e.name, registrations: (rows.get(e.id) || []).length })), ordersScanned: shapes.orders, matchingLines: shapes.lines, returnedLines: shapes.returned, fieldLabels: shapes.labels, fulfillmentTypes: shapes.fulfillment, ordersWithCustomer: shapes.hasCustomer }, null, 2));
+  console.log(JSON.stringify({ events: events.map(e => ({ name: e.name, registrations: (rows.get(e.id) || []).length })), ordersScanned: shapes.orders, matchingLines: shapes.lines, returnedLines: shapes.returned, fieldLabels: shapes.labels, fulfillmentTypes: shapes.fulfillment, ordersWithCustomer: shapes.hasCustomer, emailFrom: shapes.emailFrom }, null, 2));
   process.exit(0);
 }
 if (!PASS) { console.log('ATTENDEES_PASSPHRASE is not set; skipping the attendee list'); process.exit(0); }

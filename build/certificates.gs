@@ -400,12 +400,20 @@ function certPrepare(f) {
   if (!people.length) throw new Error('No one is checked in for that event.');
   const sh = certTab_(CERT_TAB, CERT_HEAD);
   const v = sh.getDataRange().getValues();
-  const have = {};
-  let updated = 0, issued = 0;
+  const have = {}, byId = {};
+  people.forEach(function (p) { byId[p.attendeeId] = p; });
+  let updated = 0, issued = 0, emails = 0;
   for (let i = 1; i < v.length; i++) {
     if (String(v[i][CERT_C['Event ID']]) !== String(f.eventId)) continue;
     have[String(v[i][CERT_C['Attendee ID']])] = true;
     if (String(v[i][CERT_C['Status']] || '').trim()) { issued++; continue; }
+    // A blank email is filled from the latest Attendees tab (for example once the registration's email is found).
+    const p = byId[String(v[i][CERT_C['Attendee ID']])];
+    if (!String(v[i][CERT_C['Email']] || '').trim() && p && p.email) {
+      sh.getRange(i + 1, CERT_C['Email'] + 1).setValue(p.email);
+      if (/email/i.test(String(v[i][CERT_C['Note']] || ''))) sh.getRange(i + 1, CERT_C['Note'] + 1).setValue(p.note);
+      emails++;
+    }
     sh.getRange(i + 1, CERT_C['Date'] + 1).setValue(date);
     sh.getRange(i + 1, CERT_C['PDH'] + 1, 1, 4).setValues([[pdh, topic, speaker, location]]);
     updated++;
@@ -417,6 +425,7 @@ function certPrepare(f) {
   const flagged = add.filter(function (r) { return r[CERT_C['Note']]; }).length;
   return 'Added ' + add.length + ' ' + (add.length === 1 ? 'person' : 'people') + ' to the Certificates tab' +
     (updated ? '; updated ' + updated + ' already listed' : '') + (issued ? '; ' + issued + ' already issued (left as is)' : '') + '.' +
+    (emails ? '\nFilled in ' + emails + ' missing email' + (emails === 1 ? '' : 's') + ' from the Attendees tab.' : '') +
     (flagged ? '\n' + flagged + ' have a note to check (missing email or additional attendee).' : '') +
     '\n\nCheck the names and emails on the Certificates tab. Add walk-ins as new rows (copy the event columns). ' +
     'Delete anyone who should not get one. Then choose APWA PDH > Make certificates + Gmail drafts.';

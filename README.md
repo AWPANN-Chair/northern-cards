@@ -114,6 +114,7 @@ PDH: 1.5                           (optional; otherwise the PDH Settings default
 
 Good to know:
 
+- **Where emails come from:** the hourly update looks, in order, for an "Email" question on the Square event form, the order's recipient, the Square customer, then the buyer email on the payment. Running **Prepare** again for the same event fills in any blank emails found since, on rows not yet issued (typed emails are kept). When one person registers others, an "Attendee email" question on the Square event form gives each attendee their own address.
 - Finished rows (any **Status**) are never redone. To redo one, delete its Gmail draft and clear its Status cell, then run Make again.
 - A big event may stop at the 6-minute Apps Script limit; choose Make again and it carries on where it stopped.
 - **Make certificates only (no email)** makes the PDFs without drafts, for example to print them.
