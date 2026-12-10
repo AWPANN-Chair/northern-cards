@@ -18,6 +18,8 @@
 const CERT_SHEET_ID = '1qJgdiyGR8y0LRa0UboV7UNMiLTg_xjlleGPmR8AGEtY';   // the chapter's check-in Google Sheet
 const CERT_TZ = 'America/Los_Angeles';
 const CERT_LOGO = 'https://awpann-chair.github.io/northern-cards/assets/logo.png';
+const CERT_BORDER = 'https://awpann-chair.github.io/northern-cards/assets/certificate-border.png';   // decoration only
+const CERT_LINE_PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4AWOIymj6DwAEqAJEAXCNrgAAAABJRU5ErkJggg==';   // 1x1 PNG in the line color, stretched into the signature line
 // Topic, speaker, date and place of each event, read from the Square Online descriptions by the cards build.
 const CERT_DETAILS_URL = 'https://awpann-chair.github.io/northern-cards/event-details.json';
 const CERT_TAB = 'Certificates';
@@ -224,7 +226,7 @@ function certSetup() {
     'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);
 }
 
-// A landscape letter Google Doc with placeholders, sized to fill the page (checked with a two-line topic).
+// A landscape letter Google Doc with placeholders, inside a decorative border (checked with a two-line topic).
 // The chair can restyle it freely. A signature image named signature.png (or .jpg) in the certificates folder
 // goes above the signature line; it stays in the chapter's Drive and is never published.
 const CERT_SIGNATURE_FILES = ['signature.png', 'signature.jpg', 'signature.jpeg'];
@@ -240,42 +242,59 @@ function certSignature_(folder) {
 function certMakeTemplate_(folder) {
   const doc = DocumentApp.create('APWA PDH certificate template');
   const body = doc.getBody();
-  body.setPageWidth(792).setPageHeight(612).setMarginTop(34).setMarginBottom(30).setMarginLeft(54).setMarginRight(54);
+  // Letter landscape. The decorative border (744 x 564 pt) fills the page inside the 24 pt margins; the text is
+  // indented 46 pt inside it and starts 58 pt down, which centers a one-line topic (a two-line topic still fits).
+  body.setPageWidth(792).setPageHeight(612).setMarginTop(24).setMarginBottom(24).setMarginLeft(24).setMarginRight(24);
   const C = DocumentApp.HorizontalAlignment.CENTER;
-  const first = body.getParagraphs()[0];
-  first.setAlignment(C).setSpacingBefore(0).setSpacingAfter(6);
+  const tiny = {};
+  tiny[DocumentApp.Attribute.FONT_SIZE] = 1;
+  const fetchBlob = function (url) {
+    try { const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? r.getBlob() : null; } catch (e) { return null; }
+  };
   const image = function (p, blob, h) {
     const img = p.appendInlineImage(blob);
     img.setWidth(Math.round(img.getWidth() * h / img.getHeight())).setHeight(h);
     return img;
   };
-  try {
-    const res = UrlFetchApp.fetch(CERT_LOGO, { muteHttpExceptions: true });
-    if (res.getResponseCode() === 200) image(first, res.getBlob(), 70);
-  } catch (e) { /* no logo: the chair can insert one */ }
+  const para = function (text, after) {
+    return body.appendParagraph(text).setAlignment(C).setSpacingBefore(0).setSpacingAfter(after || 0).setLineSpacing(1).setIndentStart(46).setIndentEnd(46).setIndentFirstLine(46);
+  };
+  // Anchor paragraph at the top-left of the margins, holding the border behind the text.
+  const anchor = body.getParagraphs()[0];
+  anchor.setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1).setAttributes(tiny);
+  const border = fetchBlob(CERT_BORDER);
+  if (border) anchor.addPositionedImage(border).setLayout(DocumentApp.PositionedLayout.BEHIND_TEXT).setLeftOffset(0).setTopOffset(0).setWidth(744).setHeight(564);
+  const logoP = para('', 4).setSpacingBefore(58);
+  const logo = fetchBlob(CERT_LOGO);
+  if (logo) image(logoP, logo, 60);
   const navy = '#1B3A6B', gray = '#5A6882', orange = '#D9481F', teal = '#0E8FB0';
   const add = function (text, size, color, bold, after) {
-    const p = body.appendParagraph(text).setAlignment(C).setSpacingBefore(0).setSpacingAfter(after || 0).setLineSpacing(1);
+    const p = para(text, after);
     p.editAsText().setFontFamily('Arial').setFontSize(size).setForegroundColor(color).setBold(!!bold);
     return p;
   };
-  add('CERTIFICATE OF ATTENDANCE', 15, orange, true, 4);
-  add('Professional Development Hours', 30, navy, true, 12);
-  add('This certifies that', 14, gray, false, 6);
-  add('{{NAME}}', 38, navy, true, 10);
-  add('attended the presentation', 14, gray, false, 6);
-  add('{{TOPIC}}', 21, navy, true, 4);
-  add('{{PRESENTED_BY}}', 14, gray, false, 10);
-  add('{{EVENT}}', 13, gray, false, 2);
-  add('{{DATE}}  ·  {{LOCATION}}', 13, gray, false, 12);
-  add('Professional development hours earned: {{PDH}}', 19, teal, true, 8);
+  add('CERTIFICATE OF ATTENDANCE', 15, orange, true, 3);
+  add('Professional Development Hours', 30, navy, true, 8);
+  add('This certifies that', 14, gray, false, 4);
+  add('{{NAME}}', 38, navy, true, 6);
+  add('attended the presentation', 14, gray, false, 4);
+  add('{{TOPIC}}', 21, navy, true, 3);
+  add('{{PRESENTED_BY}}', 14, gray, false, 8);
+  add('{{EVENT}}', 13, gray, false, 1);
+  add('{{DATE}}  ·  {{LOCATION}}', 13, gray, false, 9);
+  add('Professional development hours earned: {{PDH}}', 19, teal, true, 6);
+  // Signature sitting right on a solid line. The paragraphs use a 1 pt font so no text gap opens between them.
   const sig = folder ? certSignature_(folder) : null;
-  if (sig) image(body.appendParagraph('').setAlignment(C).setSpacingBefore(0).setSpacingAfter(0).setLineSpacing(1), sig, 50);
-  else add(' ', 14, gray, false, 26);   // room to sign by hand
-  add('______________________________________', 14, gray, true, 2);
+  const sigP = para('', 0);
+  if (sig) image(sigP, sig, 58);
+  else sigP.setSpacingBefore(40);   // room to sign by hand
+  sigP.setAttributes(tiny);
+  const lineP = para('', 3);
+  lineP.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(CERT_LINE_PIXEL), 'image/png', 'line.png')).setWidth(280).setHeight(1.4);
+  lineP.setAttributes(tiny);
   add('{{SIGNER}}, {{SIGNER_TITLE}}', 14, navy, true, 0);
-  add('{{PROVIDER}}', 12, gray, false, 12);
-  add('Certificate {{CERT_ID}}  ·  Issued {{ISSUED}}', 9, '#9AA6BA', false, 0);
+  add('{{PROVIDER}}', 12, gray, false, 8);
+  add('Certificate {{CERT_ID}}  ·  Issued {{ISSUED}}', 8.5, '#9AA6BA', false, 0);
   doc.saveAndClose();
   return doc.getId();
 }
