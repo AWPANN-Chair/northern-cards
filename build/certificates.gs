@@ -1,8 +1,9 @@
 // APWA Northern Branch - PDH certificates of attendance, for people checked in on this Sheet.
 //
-// Install (once): open the chapter's check-in Google Sheet > Extensions > Apps Script. If checkin.gs is already
-// there, add a new script file named "certificates" (the + next to Files); otherwise this is a fresh project.
-// Paste this whole file, save, then reload the Sheet. An "APWA PDH" menu appears.
+// Install (once): open the chapter's check-in Google Sheet > Extensions > Apps Script. That is the Sheet's own
+// project; this file must go there, NOT in the standalone APWA project at script.google.com (which holds
+// checkin.gs): only a script attached to the Sheet can add a menu. Replace Code.gs with this whole file, save,
+// then reload the Sheet. An "APWA PDH" menu appears.
 // First use: APWA PDH > Set up certificates (Google asks once for access to Drive, Docs and Gmail drafts).
 //
 // After a luncheon: APWA PDH > Prepare certificates for an event... lists events with people checked in
