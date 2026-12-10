@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import YAML from 'yaml';
 import QRCode from 'qrcode';
+import { parseDetails } from './event-details.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -102,15 +103,20 @@ async function fetchEvents(site) {
     const t = d => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(d);
     const id = str(p.id).replace(/[^A-Za-z0-9]/g, '');
     if (!id) continue;
-    out.push({ id, name: str(p.name), start: start.toISOString(), end: end.toISOString(), when: day + ' · ' + t(start) + (et ? ' – ' + t(end) : ''), where, url, ics: 'events/' + id + '.ics' });
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(start);
+    out.push({ id, name: str(p.name), start: start.toISOString(), end: end.toISOString(), when: day + ' · ' + t(start) + (et ? ' – ' + t(end) : ''), where, url, ics: 'events/' + id + '.ics',
+      details: { id, name: str(p.name), date, where, ...parseDetails(p.short_description) } });
   }
   return out.sort((x, y) => x.start.localeCompare(y.start));
 }
 
 let events;
 try {
-  events = (await fetchEvents(str(cfg.events_site) || 'https://apwa-northern-nevada.square.site'))
-    .filter(e => Date.parse(e.end) > Date.now() - 86400e3).slice(0, 6);
+  const all = await fetchEvents(str(cfg.events_site) || 'https://apwa-northern-nevada.square.site');
+  // event-details.json: topic, speaker, date and place of every listed event, past ones too, for the PDH
+  // certificates in the check-in Google Sheet. Public information already on the Square site.
+  writeIfChanged('event-details.json', JSON.stringify(all.map(e => e.details).reverse(), null, 2) + '\n');
+  events = all.map(({ details, ...e }) => e).filter(e => Date.parse(e.end) > Date.now() - 86400e3).slice(0, 6);
   console.log('events:', events.map(e => e.name).join(' | ') || '(none upcoming)');
 } catch (e) {
   console.warn('WARNING: could not read events from Square, keeping the previous list:', e.message);

@@ -1,0 +1,190 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CHECKS, ROSTER, load } from './fixtures.mjs';
+
+const CERT_HEAD = ['Cert ID', 'Event ID', 'Event', 'Date', 'Name', 'Email', 'PDH', 'Topic', 'Speaker', 'Location', 'Attendee ID', 'Note', 'Status', 'PDF', 'Issued'];
+const C = Object.fromEntries(CERT_HEAD.map((h, i) => [h, i]));
+const form = { eventId: 'EV2', eventName: 'December Luncheon', topic: 'Pavement Preservation', speaker: 'Jo Smith, PE', pdh: '1', date: '2026-12-17', location: 'Reno, NV' };
+
+function world(opts = {}) {
+  const w = load({ 'Check-ins': CHECKS, Attendees: ROSTER }, opts);
+  w.ss.insertSheet('PDH Settings').rows = [['Setting', 'Value'],
+    ['Template document', 'https://docs.google.com/document/d/' + w.tpl.id + '/edit'],
+    ['Certificates folder', w.root.getUrl()]];
+  w.certs = () => w.ss.getSheetByName('Certificates').rows;
+  return w;
+}
+
+test('prepare: one row per checked-in person, re-running adds no duplicates', () => {
+  const w = world();
+  const msg = w.gs.certPrepare(form);
+  assert.match(msg, /Added 5 people/);
+  const v = w.certs();
+  assert.deepEqual(v[0], CERT_HEAD);
+  assert.deepEqual(v.slice(1).map(r => r[C.Name]), ['Ann Lee', 'Pat Ray', 'Sam Cho', 'Bo Diaz', 'Dee Nomail']);
+  assert.ok(!v.some(r => r[C.Name] === 'Cy Unticked'));
+  assert.equal(v[1][C.Topic], 'Pavement Preservation');
+  assert.equal(v[1][C.PDH], 1);
+  assert.equal(w.gs.certDay_(v[1][C.Date]), '2026-12-17');
+  const again = w.gs.certPrepare({ ...form, topic: 'New title' });
+  assert.match(again, /Added 0 people.*updated 5/);
+  assert.equal(w.certs().length, 6);
+  assert.equal(w.certs()[2][C.Topic], 'New title');
+});
+
+test('prepare: issued rows are left alone; bad input is refused', () => {
+  const w = world();
+  w.gs.certPrepare(form);
+  w.certs()[1][C.Status] = 'Gmail draft saved';
+  const msg = w.gs.certPrepare({ ...form, topic: 'Changed' });
+  assert.match(msg, /updated 4 already listed; 1 already issued/);
+  assert.equal(w.certs()[1][C.Topic], 'Pavement Preservation');
+  assert.throws(() => w.gs.certPrepare({ ...form, topic: ' ' }), /topic/);
+  assert.throws(() => w.gs.certPrepare({ ...form, pdh: '0' }), /PDH/);
+  assert.throws(() => w.gs.certPrepare({ ...form, date: '' }), /date/);
+  assert.throws(() => w.gs.certPrepare({ ...form, eventId: 'EV3' }), /No one is checked in/);
+});
+
+test('make: PDFs for unissued rows, Gmail drafts (never sent), cert numbers, problems reported', () => {
+  const w = world();
+  w.gs.certPrepare(form);
+  const v = w.certs();
+  v[4][C.Status] = 'Gmail draft saved';            // Bo Diaz already issued
+  v[3][C.Topic] = '';                               // Sam Cho: missing topic
+  w.gs.certMake_(true);
+  assert.equal(w.log.sent.length, 0, 'never sends');
+  assert.deepEqual(w.log.drafts.map(d => d.to), ['ann@city.gov', 'ann@city.gov']);
+  const d = w.log.drafts[0];
+  assert.equal(d.subject, 'Your PDH certificate: December Luncheon');
+  assert.match(d.body, /^Hi Ann,/);
+  assert.match(d.body, /December 17, 2026/);
+  assert.equal(d.o.attachments.length, 1);
+  assert.match(d.o.attachments[0].name, /^PDH Certificate - Ann Lee - 2026-12-17 - NN-20261217-001\.pdf$/);
+  assert.equal(w.log.files.length, 3, 'Ann, Pat, Dee');
+  assert.match(w.log.files[0].data, /CERT Ann Lee \| December Luncheon \| Pavement Preservation \| Presented by Jo Smith, PE \| December 17, 2026 \| Reno, NV \| 1\.0 \| NN-20261217-001 \| Randall Rice, PE/);
+  assert.deepEqual(w.log.folders, ['2026-12-17 December Luncheon']);
+  assert.equal(w.log.trashed.length, 3, 'temporary Doc copies binned');
+  const rows = w.certs();
+  assert.deepEqual(rows.slice(1).map(r => [r[C.Name], r[C['Cert ID']], r[C.Status]]), [
+    ['Ann Lee', 'NN-20261217-001', 'Gmail draft saved'],
+    ['Pat Ray', 'NN-20261217-002', 'Gmail draft saved'],
+    ['Sam Cho', '', ''],
+    ['Bo Diaz', '', 'Gmail draft saved'],
+    ['Dee Nomail', 'NN-20261217-003', 'PDF only (no email)'],
+  ]);
+  assert.match(rows[1][C.PDF], /^https:\/\/drive\.google\.com\/file\/d\//);
+  assert.match(w.log.alerts.at(-1), /Made 3 certificates, saved 2 Gmail drafts/);
+  assert.match(w.log.alerts.at(-1), /Row 4 \(Sam Cho\): no topic/);
+  // Fix Sam and run again: only Sam is made, with the next number.
+  rows[3][C.Topic] = 'Pavement Preservation';
+  w.gs.certMake_(true);
+  assert.equal(w.log.files.length, 4);
+  assert.equal(w.certs()[3][C['Cert ID']], 'NN-20261217-004');
+});
+
+test('make: PDF-only mode makes no drafts; answering No does nothing', () => {
+  const w = world();
+  w.gs.certPrepare(form);
+  w.gs.certMake_(false);
+  assert.equal(w.log.drafts.length, 0);
+  assert.equal(w.log.files.length, 5);
+  assert.ok(w.certs().slice(1).every(r => r[C.Status] === 'PDF only'));
+  const n = world({ answer: 'NO' });
+  n.gs.certPrepare(form);
+  n.gs.certMake_(true);
+  assert.equal(n.log.files.length, 0);
+  assert.ok(n.certs().slice(1).every(r => r[C.Status] === ''));
+});
+
+test('make: asks for setup when the template or folder is missing', () => {
+  const w = load({ 'Check-ins': CHECKS, Attendees: ROSTER });
+  w.gs.certMake_(true);
+  assert.match(w.log.alerts[0], /Set up certificates first/);
+  assert.deepEqual(w.ss.getSheetByName('PDH Settings').rows.map(r => r[0]).slice(0, 3), ['Setting', 'Provider', 'Signed by']);
+});
+
+test('prepare dialog lists only events with check-ins and its script parses', () => {
+  const w = world();
+  w.gs.certShowPrepare();
+  const html = w.log.dialog.html;
+  assert.match(html, /December Luncheon/);
+  assert.match(html, /November Luncheon/);
+  assert.doesNotMatch(html, /January Luncheon/);
+  const js = /<script>([\s\S]*)<\/script>/.exec(html)[1];
+  assert.doesNotThrow(() => new Function(js));
+});
+
+test('text with $ is placed literally on the certificate', () => {
+  const w = world();
+  w.gs.certPrepare({ ...form, topic: 'The $5M bond program $1 $&' });
+  w.certs().splice(2);
+  w.gs.certMake_(false);
+  assert.match(w.log.files[0].data, /\| The \$5M bond program \$1 \$& \|/);
+});
+
+const dialogData = html => JSON.parse(/const D=(\{.*?\});const \$=/.exec(html)[1].replace(/\\x3c/g, '<'));
+
+test('prepare dialog is filled in from the Square event details', () => {
+  const w = world({ details: [
+    { id: 'EV2', name: 'December Luncheon', date: '2026-12-17', where: '3800 S. Virginia St., Reno, NV 89502', topic: 'Water Scarcity', speaker: 'Doa Ross, PE', pdh: null },
+    { id: 'EV1', name: 'November Luncheon', date: '2026-11-19', where: 'Reno', topic: 'Safer Streets', speaker: 'Two People', pdh: 1.5 },
+  ] });
+  w.gs.certShowPrepare();
+  assert.match(w.log.fetched, /event-details\.json$/);
+  const d = dialogData(w.log.dialog.html);
+  const dec = d.events.find(e => e.id === 'EV2'), nov = d.events.find(e => e.id === 'EV1');
+  assert.deepEqual([dec.topic, dec.speaker, dec.location, dec.date, dec.pdh, dec.fromSquare], ['Water Scarcity', 'Doa Ross, PE', '3800 S. Virginia St., Reno, NV 89502', '2026-12-17', undefined, true]);
+  assert.equal(nov.pdh, 1.5);
+  assert.equal(d.pdh, 1, 'blank PDH falls back to the PDH Settings default in the dialog');
+});
+
+test('prepare dialog: rows already prepared win over Square; no details file still works', () => {
+  const w = world({ details: [{ id: 'EV2', date: '2026-12-17', where: 'Square place', topic: 'Square topic', speaker: 'Square speaker', pdh: null }] });
+  w.gs.certPrepare({ ...form, topic: 'Chair topic', speaker: '' });
+  w.gs.certShowPrepare();
+  const dec = dialogData(w.log.dialog.html).events.find(e => e.id === 'EV2');
+  assert.equal(dec.topic, 'Chair topic');
+  assert.equal(dec.speaker, 'Square speaker', 'blank kept value falls back to Square');
+  assert.equal(dec.fromSquare, false);
+  for (const details of [undefined, 'fail']) {
+    const x = world({ details });
+    x.gs.certShowPrepare();
+    const e = dialogData(x.log.dialog.html).events.find(e => e.id === 'EV2');
+    assert.equal(e.topic, undefined);
+    assert.equal(e.date, '2026-12-17', 'date still comes from the check-in times');
+  }
+});
+
+test('make rechecks Square: blank topic/speaker filled, typed values kept', () => {
+  const w = world({ details: [{ id: 'EV2', date: '2026-12-17', where: 'Reno', topic: 'Square topic', speaker: 'Doa Ross, PE', pdh: null }] });
+  w.gs.certPrepare({ ...form, speaker: '' });        // prepared before the speaker was posted
+  w.certs()[2][C.Topic] = '';                        // one row with a blank topic
+  w.certs()[3][C.Speaker] = 'Typed by chair';        // one row the chair edited
+  w.gs.certMake_(true);
+  const rows = w.certs().slice(1);
+  assert.equal(rows[0][C.Speaker], 'Doa Ross, PE');
+  assert.equal(rows[0][C.Topic], 'Pavement Preservation', 'typed topic kept');
+  assert.equal(rows[1][C.Topic], 'Square topic', 'blank topic filled');
+  assert.equal(rows[2][C.Speaker], 'Typed by chair', 'typed speaker kept');
+  assert.ok(rows.every(r => r[C.Status]), 'all made, including the row whose topic was blank');
+  assert.match(w.log.files[0].data, /Presented by Doa Ross, PE/);
+  assert.match(w.log.alerts.at(-1), /Filled in 5 blank topic\/speaker cells from Square Online/);
+});
+
+test('make without Square details still works and reports blank topics', () => {
+  const w = world({ details: 'fail' });
+  w.gs.certPrepare(form);
+  w.certs()[1][C.Topic] = '';
+  w.gs.certMake_(false);
+  assert.equal(w.log.files.length, 4);
+  assert.match(w.log.alerts.at(-1), /Row 2 \(Ann Lee\): no topic/);
+  assert.doesNotMatch(w.log.alerts.at(-1), /Filled in/);
+});
+
+test('sample certificate', () => {
+  const w = world();
+  w.gs.certSample();
+  assert.equal(w.log.files.length, 1);
+  assert.match(w.log.files[0].data, /Alex Sample/);
+  assert.match(w.log.dialog.html, /Open the sample PDF/);
+});
