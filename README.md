@@ -14,7 +14,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - Your name, title, company, and address.
 - Call and Email buttons, each with a Copy button. If a button does nothing on your device, use Copy.
 - **Save contact** QR code: the other person scans it with their phone camera and taps Add Contact.
-- **Join the listserv** QR code: scanning it opens an email to the Branch Chair (APWANN.Chair@gmail.com) asking to join the Northern Nevada Branch listserv. The message starts with "Name: [INSERT NAME]". The sender replaces that with their name and sends it.
+- **Join the listserv** QR code: scanning it opens the sign-up page, https://awpann-chair.github.io/northern-cards/join/, where people join or leave the Northern Nevada Branch listserv. See **Listserv sign-up** below.
 - **Sponsor a luncheon** QR code: scanning it opens an email to Frankie Vigil asking about sponsoring an APWA monthly luncheon, with blanks for name, company, and phone. The image is `Sponsor_QR_NorthernBranch.png`.
 
 ## Put your card on your phone's home screen
@@ -40,7 +40,7 @@ Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`,
 ## Good to know
 
 - Contact details come from nevada.apwa.org. Frankie Vigil's card shows only an email because no phone or address is listed.
-- The Join the listserv code emails APWANN.Chair@gmail.com for every card, so it does not change when the chair changes. To change the address or wording: `cd build && node make-listserv-qr.mjs` (edit the address at the top of that file first).
+- The Join the listserv code opens the sign-up page, which never moves, so the code does not change when the chair changes. To remake the image (only if the design should change): `cd build && node make-listserv-qr.mjs`. Cards printed before December 2026 still have the older code that opens an email to the chair; those requests are added by hand (see below).
 - Phone-based business card apps such as Blinq and HiHello are an alternative if officers want Apple Wallet or Google Wallet cards. They do not include the listserv QR code.
 
 ## Next branch event
@@ -68,6 +68,22 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 - **Shared check-in:** when `checkin_url` in `officers.yml` is set, ticks are shared between phones through the chapter's check-in Google Sheet, refreshed every 6 seconds, with who and when. Ticks made with no signal are sent once the phone reconnects. The hourly update also copies the full list into the Sheet's **Attendees** tab, which keeps past events too (see PDH certificates below). The Google script is `build/checkin.gs`; it accepts only requests that know the board passphrase, so when the passphrase changes, update its `ATTENDEES_PASSPHRASE` script property too. With `checkin_url` empty, ticks are saved on each phone only.
 - Setup and changes use two GitHub secrets on this repository: `SQUARE_TOKEN` (Square production access token) and `ATTENDEES_PASSPHRASE` (16 or more characters recommended; shorter ones work but are easier to guess). To change the passphrase, for example when a board member leaves, run `gh secret set ATTENDEES_PASSPHRASE -R AWPANN-Chair/northern-cards`, then Actions → Build cards → Run workflow. Everyone then needs the new passphrase.
 - Security depends on the passphrase. Anyone who has it can read the list, and a short or guessable one could be cracked. Use a long, random one and share it only with the board.
+
+## Listserv sign-up
+
+The **Join the listserv** QR code and https://awpann-chair.github.io/northern-cards/join/ let people join or leave the listserv themselves.
+
+- **Join:** they enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and are added only when they click it (within 7 days). So no one can sign up someone else.
+- **Leave:** the same page has **Leave the listserv**. They enter their address and confirm by the emailed link. The page gives the same answer whether or not an address is on the list.
+- **Where the list is:** the check-in Google Sheet, tab **Listserv** (one row per address: Status is Subscribed, Pending or Left, with dates). The tab **Listserv (send)** shows only subscribed people.
+- **Sending to the list:** open **Listserv (send)**, choose **File > Download > Comma-separated values (.csv)** (or Microsoft Excel), and load that file in List Sender.
+- **Adding people by hand** (an email request, a printed old card, a sign-up sheet): add a row on **Listserv** with their email in column A and name in B, and leave **Status** blank. A blank Status counts as subscribed. To remove someone by hand, set their Status to `Left`.
+- **Limits:** one email per address every 10 minutes, and at most 80 sign-up emails a day (Gmail allows a script 100 a day). A hidden form field quietly drops most bots.
+- **How it works:** the page posts to the same check-in web app (`build/checkin.gs`, the APWA project's `Code.gs`). The join page is made by `build/build.mjs` from `build/join.html`. Page visits, sent links and confirmations are counted in GoatCounter under `listserv/`.
+
+**Install (once), and after updating checkin.gs:** paste the new `build/checkin.gs` into `Code.gs` in the APWA project and save. Pick **setup** in the function list and click **Run**: Google asks for permission to send email as APWANN.Chair (needed for the confirmation emails); allow it. setup also creates the two tabs. Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**.
+
+**Bringing over the existing list (once):** in the Google Sheet that holds today's list, copy the email column and paste it into column A of **Listserv** starting at row 2 (names into B and organizations into C if you have them). Leave Status blank. Check **Listserv (send)** shows them.
 
 ## PDH certificates
 
