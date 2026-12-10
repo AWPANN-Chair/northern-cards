@@ -23,8 +23,14 @@ function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).set
 function sheet_(name, head) {
   const ss = SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
-  else if (sh.getLastColumn() < head.length) sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); return sh; }
+  // Header row deleted or cleared: put it back (above the data if row 1 holds data), so nothing is skipped.
+  const first = sh.getRange(1, 1, 1, head.length).getValues()[0];
+  if (String(first[0]).trim() !== head[0]) {
+    if (first.some(function (v) { return v !== '' && v != null; })) sh.insertRowBefore(1);
+    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  } else if (sh.getLastColumn() < head.length) sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
   return sh;
 }
 
@@ -110,11 +116,13 @@ function roster_(events) {
 }
 
 // Existing Attendees rows whose event is not in this update (Event ID is the last column), padded to width.
+// Works whether or not the header row is still there (a deleted header must not drop past events).
 function rosterKeep_(old, ids, width) {
-  if (!old.length || old[0][0] !== 'Reg #') return [];
+  if (!old.length) return [];
+  const start = String(old[0][0]).trim() === 'Reg #' ? 1 : 0;
   const listed = {};
   ids.forEach(function (id) { listed[String(id)] = true; });
-  return old.slice(1).filter(function (r) { const id = String(r[16] || ''); return id && !listed[id]; })
+  return old.slice(start).filter(function (r) { const id = String(r[16] || ''); return id && !listed[id]; })
     .map(function (r) { const x = r.slice(0, width); while (x.length < width) x.push(''); return x; });
 }
 

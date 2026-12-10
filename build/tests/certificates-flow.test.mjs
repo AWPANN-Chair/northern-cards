@@ -283,6 +283,28 @@ test('without the Gmail API service, drafts are still made and the pop-up says h
   }
 });
 
+test('a deleted or cleared header row on Certificates / PDH Settings is put back without losing data', () => {
+  // header row deleted: data moved up into row 1
+  const w = world();
+  w.gs.certPrepare(form);
+  w.certs().shift();
+  w.ss.getSheetByName('PDH Settings').rows.shift();
+  w.gs.certMake_(false);
+  assert.deepEqual(w.certs()[0], CERT_HEAD);
+  assert.deepEqual(w.certs().slice(1).map(r => r[C.Name]), ['Ann Lee', 'Pat Ray', 'Sam Cho', 'Bo Diaz', 'Dee Nomail'], 'Ann (was in row 1) kept');
+  assert.equal(w.log.files.length, 5, 'Ann included, not skipped as a header');
+  const st = w.ss.getSheetByName('PDH Settings').rows;
+  assert.deepEqual(st[0].slice(0, 2), ['Setting', 'Value']);
+  assert.equal(st.filter(r => r[0] === 'Template document').length, 1, 'no duplicate settings');
+  // header row cleared in place
+  const x = world();
+  x.gs.certPrepare(form);
+  x.certs()[0] = CERT_HEAD.map(() => '');
+  x.gs.certShowPrepare();
+  assert.deepEqual(x.certs()[0], CERT_HEAD);
+  assert.equal(x.certs().length, 6);
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();

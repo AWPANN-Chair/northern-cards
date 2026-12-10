@@ -28,6 +28,23 @@ test('roster_ keeps rows of past events that are no longer listed', () => {
   assert.equal(v[1][12], 'Yes');
 });
 
+test('roster_ keeps past events even when the Attendees header row was deleted', () => {
+  const past = [1, 'Dec', 'Thu, Dec 17', 'Pat', '', 1, 'Member', '', '', 'pat@x.com', '', '', 'Yes', 'Randy', '', 'p1', 'EV1'];
+  const { ss, gs } = setup({ Attendees: [past], 'Check-ins': [['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']] });
+  gs.roster_([{ id: 'EV2', name: 'Jan', when: 'Thu, Jan 21', rows: [reg('a1', 'Ann', 'ann@x.com')] }]);
+  const v = ss.getSheetByName('Attendees').rows;
+  assert.deepEqual(v[0], RO_HEAD);
+  assert.deepEqual(v.map(r => r[3]), ['Attendee', 'Pat', 'Ann']);
+});
+
+test('Check-ins header row put back above the data when deleted; first check-in still counted', () => {
+  const row = ['EV2', 'Jan', 'a1', 'Ann', true, 'Randy', new Date('2027-01-21T19:40:00Z'), new Date('2027-01-21T19:40:00Z')];
+  const { ss, gs } = setup({ 'Check-ins': [row] });
+  const got = gs.read_('EV2');
+  assert.equal(got.a1.in, true);
+  assert.deepEqual(ss.getSheetByName('Check-ins').rows[0], ['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']);
+});
+
 test('roster_ with no events listed keeps everything already there', () => {
   const past = [1, 'Dec', 'Thu, Dec 17', 'Pat', '', 1, 'Member', '', '', 'pat@x.com', '', '', 'Yes', 'Randy', '', 'p1', 'EV1'];
   const { ss, gs } = setup({ Attendees: [RO_HEAD, past], 'Check-ins': [['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']] });

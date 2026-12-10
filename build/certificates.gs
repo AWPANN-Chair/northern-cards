@@ -170,7 +170,22 @@ function certTab_(name, head) {
   const ss = certSs_();
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
+  else certHealHeader_(sh, head);
   return sh;
+}
+
+// Puts the header row back if it was deleted or cleared: a cleared row 1 is refilled, and when row 1 holds
+// data (the header row was deleted) a new row is inserted above it, so no data is lost or overwritten.
+function certHealHeader_(sh, head) {
+  const first = sh.getRange(1, 1, 1, head.length).getValues()[0];
+  if (String(first[0]).trim() === head[0]) {
+    if (first.some(function (v, i) { return String(v).trim() !== head[i]; })) sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    return false;
+  }
+  if (first.some(function (v) { return v !== '' && v != null; })) sh.insertRowBefore(1);
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return true;
 }
 
 function certValues_(name) { const sh = certSs_().getSheetByName(name); return sh ? sh.getDataRange().getValues() : [['']]; }
@@ -347,6 +362,7 @@ function certShowPrepare() {
   const s = certSettings_();
   const events = certEventsFromChecks_(certValues_('Check-ins'));
   if (!events.length) { ui.alert('No one is checked in yet', 'Certificates are made for people ticked as checked in on the Check-ins tab. None were found.', ui.ButtonSet.OK); return; }
+  certTab_(CERT_TAB, CERT_HEAD);   // repairs the header row if it went missing
   // Prefill from the event's Square Online description, then from rows already prepared (those win).
   const details = certDetails_();
   events.forEach(function (e) {
