@@ -168,6 +168,7 @@ export function makeServices(ss, opts = {}) {
       sendEmail(...a) { log.sent.push(a); },
     },
     MimeType: { PDF: 'application/pdf' },
+    ...(opts.gmailSendAs !== undefined ? { Gmail: { Users: { Settings: { SendAs: { list: me => { if (opts.gmailSendAs === 'fail') throw new Error('no access'); return { sendAs: opts.gmailSendAs }; } } } } } } : {}),
     UrlFetchApp: {
       fetch(url) {
         log.fetched = url;

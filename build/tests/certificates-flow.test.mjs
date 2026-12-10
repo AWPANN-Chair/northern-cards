@@ -256,6 +256,33 @@ test('setup keeps a folder that was moved (found by its link)', () => {
   assert.equal(w.checkIn.sub.length + w.myDrive.sub.length, 0, 'no new folder made');
 });
 
+test('drafts get the default Gmail signature when the Gmail API service is on', () => {
+  const w = world({ gmailSendAs: [
+    { sendAsEmail: 'other@x.com', isDefault: false, signature: '<div>Wrong one</div>' },
+    { sendAsEmail: 'apwann.chair@gmail.com', isPrimary: true, isDefault: true, signature: '<div><b>Randall Rice, PE</b></div><div>Branch Chair &amp; Member</div>' },
+  ] });
+  w.gs.certPrepare(form);
+  w.certs().splice(2);                                   // just Ann
+  w.gs.certMake_(true);
+  const d = w.log.drafts[0];
+  assert.match(d.o.htmlBody, /<br><br><div><b>Randall Rice, PE<\/b><\/div><div>Branch Chair &amp; Member<\/div>$/);
+  assert.match(d.body, /\n\nRandall Rice, PE\nBranch Chair & Member$/);
+  assert.doesNotMatch(d.o.htmlBody, /Wrong one/);
+  assert.doesNotMatch(w.log.alerts.at(-1), /signature/);
+});
+
+test('without the Gmail API service, drafts are still made and the pop-up says how to add the signature', () => {
+  for (const [opts, re] of [[{}, /turn|Services.*Gmail API/], [{ gmailSendAs: 'fail' }, /Services.*Gmail API/], [{ gmailSendAs: [{ isDefault: true, signature: '' }] }, /no signature set/]]) {
+    const w = world(opts);
+    w.gs.certPrepare(form);
+    w.certs().splice(2);
+    w.gs.certMake_(true);
+    assert.equal(w.log.drafts.length, 1);
+    assert.doesNotMatch(w.log.drafts[0].o.htmlBody, /<br><br>$/);
+    assert.match(w.log.alerts.at(-1), re);
+  }
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();
