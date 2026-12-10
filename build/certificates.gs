@@ -226,6 +226,9 @@ function certSetup() {
     'Try APWA PDH > Preview a sample certificate.', ui.ButtonSet.OK);
 }
 
+// Points to pixels, for image sizes (Docs images are sized in pixels at 96 per inch; text in points at 72).
+function certPx_(pt) { return Math.max(1, Math.round(pt * 4 / 3)); }
+
 // Where a new certificates folder goes: next to this Sheet (the Square Check-In List folder), else My Drive.
 // The folder is found by the link on the PDH Settings tab afterwards, so it can be moved freely.
 function certHome_() {
@@ -261,9 +264,11 @@ function certMakeTemplate_(folder) {
   const fetchBlob = function (url) {
     try { const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? r.getBlob() : null; } catch (e) { return null; }
   };
+  // Image sizes in Apps Script are pixels (1 pt = 4/3 px); everything else here is points. h is in points.
   const image = function (p, blob, h) {
     const img = p.appendInlineImage(blob);
-    img.setWidth(Math.round(img.getWidth() * h / img.getHeight())).setHeight(h);
+    const px = certPx_(h);
+    img.setWidth(Math.round(img.getWidth() * px / img.getHeight())).setHeight(px);
     return img;
   };
   const para = function (text, after) {
@@ -277,7 +282,7 @@ function certMakeTemplate_(folder) {
   const border = fetchBlob(CERT_BORDER);
   if (border) {
     try {
-      anchor.addPositionedImage(border).setLayout(DocumentApp.PositionedLayout.ABOVE_TEXT).setLeftOffset(0).setTopOffset(0).setWidth(744).setHeight(564);
+      anchor.addPositionedImage(border).setLayout(DocumentApp.PositionedLayout.ABOVE_TEXT).setLeftOffset(0).setTopOffset(0).setWidth(certPx_(744)).setHeight(certPx_(564));
     } catch (e) { console.warn('certificate border skipped: ' + (e && e.message || e)); }
   }
   const logoP = para('', 4).setSpacingBefore(58);
@@ -306,7 +311,7 @@ function certMakeTemplate_(folder) {
   else sigP.setSpacingBefore(40);   // room to sign by hand
   sigP.setAttributes(tiny);
   const lineP = para('', 3);
-  lineP.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(CERT_LINE_PIXEL), 'image/png', 'line.png')).setWidth(280).setHeight(1.4);
+  lineP.appendInlineImage(Utilities.newBlob(Utilities.base64Decode(CERT_LINE_PIXEL), 'image/png', 'line.png')).setWidth(certPx_(280)).setHeight(certPx_(1.4));
   lineP.setAttributes(tiny);
   add('{{SIGNER}}, {{SIGNER_TITLE}}', 14, navy, true, 0);
   add('{{PROVIDER}}', 12, gray, false, 8);
