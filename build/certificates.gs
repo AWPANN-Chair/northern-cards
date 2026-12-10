@@ -6,7 +6,8 @@
 // First use: APWA PDH > Set up certificates (Google asks once for access to Drive, Docs and Gmail drafts).
 //
 // After a luncheon: APWA PDH > Prepare certificates for an event... lists events with people checked in
-// (Check-ins tab, Checked in = TRUE), asks for topic, speaker and PDH hours, and fills the Certificates tab.
+// (Check-ins tab, Checked in = TRUE), shows the topic, speaker, date and place from the event's Square Online
+// description for you to check (PDH hours default from the PDH Settings tab), and fills the Certificates tab.
 // Review the names and emails there, then APWA PDH > Make certificates + Gmail drafts.
 // Nothing is ever sent: each certificate is saved as a Gmail draft in this Google account; open Drafts and press Send.
 //
@@ -15,6 +16,8 @@
 const CERT_SHEET_ID = '1qJgdiyGR8y0LRa0UboV7UNMiLTg_xjlleGPmR8AGEtY';   // the chapter's check-in Google Sheet
 const CERT_TZ = 'America/Los_Angeles';
 const CERT_LOGO = 'https://awpann-chair.github.io/northern-cards/assets/logo.png';
+// Topic, speaker, date and place of each event, read from the Square Online descriptions by the cards build.
+const CERT_DETAILS_URL = 'https://awpann-chair.github.io/northern-cards/event-details.json';
 const CERT_TAB = 'Certificates';
 const CERT_SETTINGS_TAB = 'PDH Settings';
 const CERT_HEAD = ['Cert ID', 'Event ID', 'Event', 'Date', 'Name', 'Email', 'PDH', 'Topic', 'Speaker', 'Location', 'Attendee ID', 'Note', 'Status', 'PDF', 'Issued'];
@@ -264,13 +267,25 @@ function certShowPrepare() {
   const s = certSettings_();
   const events = certEventsFromChecks_(certValues_('Check-ins'));
   if (!events.length) { ui.alert('No one is checked in yet', 'Certificates are made for people ticked as checked in on the Check-ins tab. None were found.', ui.ButtonSet.OK); return; }
-  // Prefill topic / speaker / PDH from rows already prepared for each event.
+  // Prefill from the event's Square Online description, then from rows already prepared (those win).
+  const details = certDetails_();
+  events.forEach(function (e) {
+    const d = details[e.id];
+    if (!d) return;
+    e.fromSquare = true;
+    if (d.topic) e.topic = d.topic;
+    if (d.speaker) e.speaker = d.speaker;
+    if (d.pdh > 0) e.pdh = d.pdh;
+    if (d.where) e.location = d.where;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) e.date = d.date;
+  });
   const v = certValues_(CERT_TAB);
   events.forEach(function (e) {
     for (let i = 1; i < v.length; i++) if (String(v[i][CERT_C['Event ID']]) === e.id) {
       const r = certRowObj_(v[i]);
-      e.topic = r.topic; e.speaker = r.speaker; e.pdh = r.pdh; e.location = r.location;
+      e.topic = r.topic || e.topic; e.speaker = r.speaker || e.speaker; e.pdh = r.pdh || e.pdh; e.location = r.location || e.location;
       if (r.date) e.date = certDay_(r.date);
+      e.fromSquare = false;
       break;
     }
   });
@@ -281,7 +296,7 @@ function certShowPrepare() {
     'p{color:#5A6882;margin:6px 0}button{margin-top:14px;padding:8px 16px;font-size:13px;background:#1B3A6B;color:#fff;border:0;border-radius:4px;cursor:pointer}' +
     '#msg{margin-top:10px;white-space:pre-wrap}.err{color:#B00020}</style></head><body>' +
     '<p>Adds one row to the Certificates tab for each person ticked as checked in. Nothing is made or emailed yet.</p>' +
-    '<label for="ev">Event</label><select id="ev"></select>' +
+    '<label for="ev">Event</label><select id="ev"></select><p id="src"></p>' +
     '<label for="topic">Presentation topic (printed on the certificate)</label><input id="topic">' +
     '<label for="speaker">Speaker (optional)</label><input id="speaker">' +
     '<div class="row"><div><label for="pdh">PDH hours</label><input id="pdh" type="number" step="0.25" min="0.25" max="8"></div>' +
@@ -290,13 +305,24 @@ function certShowPrepare() {
     '<button id="go">Add to Certificates tab</button><div id="msg"></div>' +
     '<script>const D=' + JSON.stringify(data).replace(/</g, '\\x3c') + ';const $=id=>document.getElementById(id);' +
     'D.events.forEach((e,i)=>{const o=document.createElement("option");o.value=i;o.textContent=(e.date||"?")+"  "+e.name+"  ("+e.count+" checked in)";$("ev").appendChild(o);});' +
-    'function fill(){const e=D.events[$("ev").value];$("topic").value=e.topic||"";$("speaker").value=e.speaker||"";$("pdh").value=e.pdh||D.pdh;$("date").value=e.date||"";$("loc").value=e.location||D.location;}' +
+    'function fill(){const e=D.events[$("ev").value];$("topic").value=e.topic||"";$("speaker").value=e.speaker||"";$("pdh").value=e.pdh||D.pdh;$("date").value=e.date||"";$("loc").value=e.location||D.location;$("src").textContent=e.fromSquare?"Filled in from the event on Square Online. Check it, and fill in anything blank.":"";}' +
     '$("ev").onchange=fill;fill();' +
     '$("go").onclick=()=>{const e=D.events[$("ev").value];$("go").disabled=true;$("msg").className="";$("msg").textContent="Working...";' +
     'google.script.run.withSuccessHandler(m=>{$("msg").textContent=m;$("go").disabled=false;}).withFailureHandler(x=>{$("msg").className="err";$("msg").textContent=x.message;$("go").disabled=false;})' +
     '.certPrepare({eventId:e.id,eventName:e.name,topic:$("topic").value,speaker:$("speaker").value,pdh:$("pdh").value,date:$("date").value,location:$("loc").value});};' +
     '</script></body></html>';
   ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(480).setHeight(500), 'Prepare PDH certificates');
+}
+
+// event-details.json as { eventId: details }. Empty when it cannot be read; the chair then types the details.
+function certDetails_() {
+  try {
+    const res = UrlFetchApp.fetch(CERT_DETAILS_URL, { muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) return {};
+    const out = {};
+    (JSON.parse(res.getContentText()) || []).forEach(function (d) { if (d && d.id) out[String(d.id)] = d; });
+    return out;
+  } catch (e) { return {}; }
 }
 
 // Called from the Prepare dialog. Adds checked-in people not yet listed for the event, and updates the event

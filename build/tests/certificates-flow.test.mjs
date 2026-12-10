@@ -122,6 +122,39 @@ test('text with $ is placed literally on the certificate', () => {
   assert.match(w.log.files[0].data, /\| The \$5M bond program \$1 \$& \|/);
 });
 
+const dialogData = html => JSON.parse(/const D=(\{.*?\});const \$=/.exec(html)[1].replace(/\\x3c/g, '<'));
+
+test('prepare dialog is filled in from the Square event details', () => {
+  const w = world({ details: [
+    { id: 'EV2', name: 'December Luncheon', date: '2026-12-17', where: '3800 S. Virginia St., Reno, NV 89502', topic: 'Water Scarcity', speaker: 'Doa Ross, PE', pdh: null },
+    { id: 'EV1', name: 'November Luncheon', date: '2026-11-19', where: 'Reno', topic: 'Safer Streets', speaker: 'Two People', pdh: 1.5 },
+  ] });
+  w.gs.certShowPrepare();
+  assert.match(w.log.fetched, /event-details\.json$/);
+  const d = dialogData(w.log.dialog.html);
+  const dec = d.events.find(e => e.id === 'EV2'), nov = d.events.find(e => e.id === 'EV1');
+  assert.deepEqual([dec.topic, dec.speaker, dec.location, dec.date, dec.pdh, dec.fromSquare], ['Water Scarcity', 'Doa Ross, PE', '3800 S. Virginia St., Reno, NV 89502', '2026-12-17', undefined, true]);
+  assert.equal(nov.pdh, 1.5);
+  assert.equal(d.pdh, 1, 'blank PDH falls back to the PDH Settings default in the dialog');
+});
+
+test('prepare dialog: rows already prepared win over Square; no details file still works', () => {
+  const w = world({ details: [{ id: 'EV2', date: '2026-12-17', where: 'Square place', topic: 'Square topic', speaker: 'Square speaker', pdh: null }] });
+  w.gs.certPrepare({ ...form, topic: 'Chair topic', speaker: '' });
+  w.gs.certShowPrepare();
+  const dec = dialogData(w.log.dialog.html).events.find(e => e.id === 'EV2');
+  assert.equal(dec.topic, 'Chair topic');
+  assert.equal(dec.speaker, 'Square speaker', 'blank kept value falls back to Square');
+  assert.equal(dec.fromSquare, false);
+  for (const details of [undefined, 'fail']) {
+    const x = world({ details });
+    x.gs.certShowPrepare();
+    const e = dialogData(x.log.dialog.html).events.find(e => e.id === 'EV2');
+    assert.equal(e.topic, undefined);
+    assert.equal(e.date, '2026-12-17', 'date still comes from the check-in times');
+  }
+});
+
 test('sample certificate', () => {
   const w = world();
   w.gs.certSample();

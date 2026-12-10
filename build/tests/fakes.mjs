@@ -136,6 +136,14 @@ export function makeServices(ss, opts = {}) {
       sendEmail(...a) { log.sent.push(a); },
     },
     MimeType: { PDF: 'application/pdf' },
+    UrlFetchApp: {
+      fetch(url) {
+        log.fetched = url;
+        if (opts.details === 'fail') throw new Error('network');
+        const ok = opts.details !== undefined;
+        return { getResponseCode: () => (ok ? 200 : 404), getContentText: () => JSON.stringify(opts.details || []) };
+      },
+    },
     HtmlService: { createHtmlOutput: html => ({ html, setWidth() { return this; }, setHeight() { return this; } }) },
     Session: { getScriptTimeZone: () => 'America/Los_Angeles' },
     console,

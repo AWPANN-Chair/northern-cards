@@ -88,7 +88,9 @@ Also paste the newer `build/checkin.gs` over the old one and redeploy it (**Depl
 
 **After each luncheon:**
 
-1. **APWA PDH > Prepare certificates for an event...** Pick the event (only events with people checked in are listed), enter the presentation topic, speaker and PDH hours, and press **Add to Certificates tab**.
+1. **APWA PDH > Prepare certificates for an event...** Pick the event (only events with people checked in are listed). The topic, speaker, date and place are filled in from the event's description on Square Online; check them, fill in anything blank, and press **Add to Certificates tab**. PDH hours use the default on the PDH Settings tab unless the description says otherwise (for example `PDH: 1.5`).
+
+   This works when the Square description uses the usual lines: `Topic: ...`, and `Speaker: ...` or `About: Name, PE - Job title` (several About lines are joined). The cards build reads them every hour into `event-details.json` on the card site, past events included.
 2. Check the **Certificates** tab. Each checked-in person has a row with the email from their registration. Rows with a **Note** need a look: no email found, or an additional attendee named on someone else's registration. Add walk-ins as new rows (copy the event columns), and delete anyone who should not get one.
 3. **APWA PDH > Make certificates + Gmail drafts.** Each row gets a certificate number (`NN-20261217-001`), a PDF in the event's Drive folder, and a Gmail draft. Rows without a valid email get the PDF only. Open **Gmail > Drafts**, review, and send.
 
