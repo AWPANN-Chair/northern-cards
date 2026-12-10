@@ -40,6 +40,8 @@ h1{font-family:var(--display);font-style:italic;font-weight:800;font-size:44px;l
 .row .t{flex:1;min-width:0}
 .act,button.copy{flex:none;font:inherit;font-size:13px;font-weight:600;border-radius:8px;border:1px solid var(--navy);background:transparent;color:var(--navy);padding:6px 10px;text-decoration:none;cursor:pointer}
 .ev{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:16px;padding:16px 18px;margin-top:12px}
+.ev .soon{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--chipfg);letter-spacing:.04em;text-transform:none;font-size:12px}
+.ev .soon.now{background:var(--accent);color:#fff}
 .ev .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--accent)}
 .ev h3{margin:4px 0 4px;font-size:18px;line-height:1.25;color:var(--navy)}
 .ev .d{font-weight:600;margin:0}
@@ -127,11 +129,19 @@ function showViews(slug){
     .catch(()=>{});
 }
 function gcal(e){const f=s=>s.replace(/[-:]/g,'').replace(/\.\d{3}/,'');return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(e.name)+'&dates='+f(e.start)+'/'+f(e.end)+'&location='+encodeURIComponent(e.where)+'&details='+encodeURIComponent('Register: '+e.url)}
+function soon(e){
+  const now=Date.now(),s=Date.parse(e.start);
+  if(now>=s)return['Happening now',true];
+  const d=x=>Date.parse(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles'}).format(x));
+  const n=Math.round((d(new Date(s))-d(new Date(now)))/864e5);
+  return[n<=0?'Today':n===1?'Tomorrow':'In '+n+' days',false];
+}
 function showEvent(){
   const e=EV.find(x=>Date.parse(x.end)>Date.now());const box=$('#ev');
   if(!e){box.hidden=true;$('#regq').hidden=true;return}
   const cal=/Android/i.test(navigator.userAgent)?gcal(e):e.ics;
-  box.innerHTML=`<div class="k">Next branch event</div><h3>${esc(e.name)}</h3><p class="d">${esc(e.when)}</p>${e.where?`<p class="w">${esc(e.where)}</p>`:''}
+  const [sl,live]=soon(e);
+  box.innerHTML=`<div class="k">Next branch event<span class="soon${live?' now':''}">${sl}</span></div><h3>${esc(e.name)}</h3><p class="d">${esc(e.when)}</p>${e.where?`<p class="w">${esc(e.where)}</p>`:''}
   <div class="b"><a class="act pri" href="${esc(e.url)}" data-t="register">Register</a><a class="act" href="${esc(cal)}" data-t="calendar">Add to calendar</a></div>`;
   box.hidden=false;
   $('#regq').hidden=false;
@@ -146,7 +156,7 @@ document.addEventListener('click',e=>{
   if(b){const t=b.dataset.c;const done=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1400)};
    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(done).catch(()=>{const r=document.createRange();r.selectNodeContents(b.closest('.row').querySelector('.v'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'})}
 });
-go();showEvent();
+go();showEvent();setInterval(showEvent,60000);
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body></html>

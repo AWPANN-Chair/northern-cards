@@ -45,13 +45,19 @@ Names to add: `#randall-rice`, `#kelly-dustin`, `#rachel-cave`, `#mike-wilhelm`,
 
 ## Next branch event
 
-Below the card is a box with the next branch event from the Square Online site (https://apwa-northern-nevada.square.site), with **Register** and **Add to calendar** buttons. It updates by itself once a day. When an event is over, the box moves on to the next one, and it hides when nothing is scheduled. To add an event, create it in Square Online as usual.
+Below the card is a box with the next branch event, with a countdown ("In 8 days", "Tomorrow", "Happening now") from the Square Online site (https://apwa-northern-nevada.square.site), with **Register** and **Add to calendar** buttons. It updates by itself once a day. When an event is over, the box moves on to the next one, and it hides when nothing is scheduled. To add an event, create it in Square Online as usual.
 
 ## Register QR code
 
 Under the event box is a green **Register for the next luncheon** QR code. The same image is `Register_QR_NorthernBranch.png`, which can go on slides, flyers, or table tents. It opens https://awpann-chair.github.io/northern-cards/register/, and that page forwards to the registration page of the next upcoming event on Square Online. The daily rebuild keeps it pointing at the right event, so the QR code never needs to change or be reprinted. Scans are counted in GoatCounter as `event/register-qr`.
 
 To recreate the image (only if the design should change): `cd build && node make-register-qr.mjs`.
+
+## Luncheon table tents
+
+For every upcoming event, a printable table tent is made automatically at https://awpann-chair.github.io/northern-cards/table-tents/. Each one is a single letter page that folds in half along the dashed line, with the event name, date, and place on both sides, plus three QR codes: **Register for next month** (green), **Join the listserv**, and **Sponsor a luncheon**. Print at actual size. New tents appear within a day of adding an event in Square Online, and past ones are removed. Every QR code is checked before a tent is published.
+
+The green code skips any event that has already started. So at a luncheon, scanning it opens registration for the following one.
 
 ## Works without signal
 

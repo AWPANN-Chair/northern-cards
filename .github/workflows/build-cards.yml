@@ -1,7 +1,7 @@
 name: Build cards
 
 # Rebuilds the card page and the backup images when officers.yml (or the build files) change,
-# and once a day to pick up new events from Square Online.
+# and once a day to pick up new events from Square Online (event box, register page, table tents).
 on:
   push:
     branches: [main]
@@ -50,6 +50,9 @@ jobs:
         working-directory: build
       - name: Build card images
         run: node render.mjs ${{ inputs.force && '--force' || '' }}
+        working-directory: build
+      - name: Build table tents
+        run: node tents.mjs ${{ inputs.force && '--force' || '' }}
         working-directory: build
       - name: Save changes
         run: |

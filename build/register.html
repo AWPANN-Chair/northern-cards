@@ -10,7 +10,8 @@
 const EV=/*EVENTS*/[];
 const SITE=/*SITE*/"";
 const GC=/*GC*/"";
-const e=EV.find(x=>Date.parse(x.end)>Date.now());
+// Skip events that have already started, so scanning at a luncheon opens next month's.
+const e=EV.find(x=>Date.parse(x.start)>Date.now());
 const m=document.getElementById('m');
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 if(GC){try{new Image().src='https://'+GC+'.goatcounter.com/count?p='+encodeURIComponent('event/register-qr')+'&e=true&rnd='+Math.random()}catch(_){}}
