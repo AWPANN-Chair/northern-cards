@@ -170,7 +170,22 @@ function certTab_(name, head) {
   const ss = certSs_();
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); }
+  else certHealHeader_(sh, head);
   return sh;
+}
+
+// Puts the header row back if it was deleted or cleared: a cleared row 1 is refilled, and when row 1 holds
+// data (the header row was deleted) a new row is inserted above it, so no data is lost or overwritten.
+function certHealHeader_(sh, head) {
+  const first = sh.getRange(1, 1, 1, head.length).getValues()[0];
+  if (String(first[0]).trim() === head[0]) {
+    if (first.some(function (v, i) { return String(v).trim() !== head[i]; })) sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+    return false;
+  }
+  if (first.some(function (v) { return v !== '' && v != null; })) sh.insertRowBefore(1);
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return true;
 }
 
 function certValues_(name) { const sh = certSs_().getSheetByName(name); return sh ? sh.getDataRange().getValues() : [['']]; }
@@ -347,6 +362,7 @@ function certShowPrepare() {
   const s = certSettings_();
   const events = certEventsFromChecks_(certValues_('Check-ins'));
   if (!events.length) { ui.alert('No one is checked in yet', 'Certificates are made for people ticked as checked in on the Check-ins tab. None were found.', ui.ButtonSet.OK); return; }
+  certTab_(CERT_TAB, CERT_HEAD);   // repairs the header row if it went missing
   // Prefill from the event's Square Online description, then from rows already prepared (those win).
   const details = certDetails_();
   events.forEach(function (e) {
@@ -473,6 +489,8 @@ function certMake_(drafts) {
   const refreshed = certRefreshBlanks_(sh, v, todo);
   const root = DriveApp.getFolderById(rootId);
   const ids = v.slice(1).map(function (r) { return String(r[CERT_C['Cert ID']] || ''); });
+  // The default Gmail signature of this account, added to each draft (Gmail only adds it in its own compose window).
+  const gsig = drafts ? certGmailSignature_() : '';
   const t0 = Date.now();
   let made = 0, drafted = 0, left = 0;
   const problems = [];
@@ -490,9 +508,9 @@ function certMake_(drafts) {
       if (drafts) {
         if (certEmailOk_(row.email)) {
           const text = certFill_(s['Email message'], map);
-          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: certHtml_(text) };
+          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: certHtml_(text) + (gsig ? '<br><br>' + gsig : '') };
           if (certEmailOk_(s['Reply-to email'])) opts.replyTo = String(s['Reply-to email']).trim();
-          GmailApp.createDraft(row.email, certFill_(s['Email subject'], map), text, opts);
+          GmailApp.createDraft(row.email, certFill_(s['Email subject'], map), text + (gsig ? '\n\n' + certPlain_(gsig) : ''), opts);
           status = 'Gmail draft saved';
           drafted++;
         } else status = row.email ? 'PDF only (email looks wrong)' : 'PDF only (no email)';
@@ -505,6 +523,8 @@ function certMake_(drafts) {
   ui.alert('Certificates',
     (refreshed ? 'Filled in ' + refreshed + ' blank topic/speaker cell' + (refreshed === 1 ? '' : 's') + ' from Square Online.\n\n' : '') +
     'Made ' + made + ' certificate' + (made === 1 ? '' : 's') + (drafts ? ', saved ' + drafted + ' Gmail draft' + (drafted === 1 ? '' : 's') + ' (open Gmail > Drafts to review and send)' : '') + '.' +
+    (drafted && gsig === null ? '\n\nYour Gmail signature was not added: in Apps Script, click + next to Services, choose Gmail API, click Add, then save. Drafts made from then on get it.' : '') +
+    (drafted && gsig === '' ? '\n\nThis Gmail account has no signature set (Gmail > Settings > See all settings > Signature), so none was added.' : '') +
     (left ? '\n\n' + left + ' still to do: this run reached the time limit. Choose the same menu item again to continue.' : '') +
     (problems.length ? '\n\nSkipped:\n' + problems.join('\n') + '\n\nFix those rows and run it again; finished rows are not redone.' : ''),
     ui.ButtonSet.OK);
@@ -527,6 +547,25 @@ function certRefreshBlanks_(sh, v, todo) {
     });
   });
   return n;
+}
+
+// The default "send mail as" signature (HTML) of the account running the script.
+// null: the Gmail API service is not turned on in Apps Script (Services > Gmail API), or it could not be read.
+// '': turned on, but the account has no signature.
+function certGmailSignature_() {
+  if (typeof Gmail === 'undefined' || !Gmail.Users || !Gmail.Users.Settings) return null;
+  try {
+    const list = Gmail.Users.Settings.SendAs.list('me').sendAs || [];
+    const me = list.filter(function (a) { return a.isDefault; })[0] || list.filter(function (a) { return a.isPrimary; })[0] || list[0];
+    return me && me.signature ? String(me.signature) : '';
+  } catch (e) { return null; }
+}
+
+// A rough plain-text version of an HTML signature, for the plain part of the email.
+function certPlain_(html) {
+  return String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|tr|h\d)>/gi, '\n').replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function certHtml_(text) {

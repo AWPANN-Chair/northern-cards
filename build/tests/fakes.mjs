@@ -14,6 +14,7 @@ export class FakeSheet {
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
   getRange(r, c, nr = 1, nc = 1) { return new FakeRange(this, r, c, nr, nc); }
   appendRow(row) { this.rows.push(Array.from(row)); return this; }
+  insertRowBefore(n) { this.rows.splice(n - 1, 0, []); return this; }
   setFrozenRows(n) { this.frozen = n; return this; }
   clearContents() { this.rows = []; return this; }
   cell(r, c) { return (this.rows[r - 1] || [])[c - 1] ?? ''; }
@@ -168,6 +169,7 @@ export function makeServices(ss, opts = {}) {
       sendEmail(...a) { log.sent.push(a); },
     },
     MimeType: { PDF: 'application/pdf' },
+    ...(opts.gmailSendAs !== undefined ? { Gmail: { Users: { Settings: { SendAs: { list: me => { if (opts.gmailSendAs === 'fail') throw new Error('no access'); return { sendAs: opts.gmailSendAs }; } } } } } } : {}),
     UrlFetchApp: {
       fetch(url) {
         log.fetched = url;
