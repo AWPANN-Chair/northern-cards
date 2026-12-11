@@ -22,8 +22,8 @@ function keyOk_(k) {
   return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'apwa-checkin:' + p, Utilities.Charset.UTF_8)) === k;
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function sheet_(name, head) {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+function sheet_(name, head, book) {
+  const ss = book || SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); return sh; }
   // Header row deleted or cleared: put it back (above the data if row 1 holds data), so nothing is skipped.
@@ -270,10 +270,13 @@ function lsConfirm_(token, kind) {
 
 // ---- Sponsors -----------------------------------------------------------------------------------
 // The sponsor page (cards site /sponsor/, opened by the Sponsor QR code) posts here. Each inquiry becomes a row on
-// the Sponsors tab of this Sheet (Status: Inquiry) and an email to the sponsor contact, who replies to the sponsor
+// the Sponsors tab of the separate APWA Sponsors Google Sheet (Status: Inquiry) and an email to the sponsor contact, who replies to the sponsor
 // directly. Move Status along by hand: Inquiry > Confirmed > Paid > Thanked (or Declined). Confirmed, Paid and
 // Thanked sponsors show on that luncheon's table tents; Paid ones get a thank-you draft from the APWA PDH menu.
 // The sponsor contact is the script property SPONSOR_EMAIL (Project Settings > Script properties).
+// The APWA Sponsors Sheet is its own file so it can be shared with the sponsor contact without sharing Luncheon
+// Registration. The same ID is in certificates.gs (thank-you drafts) and newsletter.gs; change all three together.
+const SPONSORS_SHEET_ID = 'PASTE_APWA_SPONSORS_SHEET_ID';   // the "APWA Sponsors" Google Sheet
 const SHEET_SPONSORS = 'Sponsors';
 const SP_HEAD = ['Received', 'Company', 'Contact', 'Email', 'Phone', 'Luncheon', 'Event ID', 'Status', 'Amount', 'Logo', 'Notes', 'Thanked'];
 const SP_C = {}; SP_HEAD.forEach(function (h, i) { SP_C[h] = i; });
@@ -286,10 +289,16 @@ function locked_(fn) {
   lock.waitLock(20000);
   try { return out_(fn()); } finally { lock.releaseLock(); }
 }
+function spBook_() { return SpreadsheetApp.openById(SPONSORS_SHEET_ID); }
+function spUrl_() { return 'https://docs.google.com/spreadsheets/d/' + SPONSORS_SHEET_ID + '/edit'; }
 function spSheet_() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+  const ss = spBook_();
   const existed = !!ss.getSheetByName(SHEET_SPONSORS);
-  const sh = sheet_(SHEET_SPONSORS, SP_HEAD);
+  if (!existed) {   // a brand-new Sheet has one empty tab (Sheet1): use it rather than leave it lying around
+    const tabs = ss.getSheets();
+    if (tabs.length === 1 && tabs[0].getLastRow() === 0) tabs[0].setName(SHEET_SPONSORS);
+  }
+  const sh = sheet_(SHEET_SPONSORS, SP_HEAD, ss);
   if (!existed) {
     try {   // Status dropdown; not available in the offline test fakes
       const rule = SpreadsheetApp.newDataValidation().requireValueInList(SP_STATUSES, true).setAllowInvalid(false).build();
@@ -305,7 +314,7 @@ function spContact_() {
 
 // Company names of Confirmed, Paid and Thanked sponsors, by Event ID (shown on that luncheon's table tents).
 function spList_() {
-  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_SPONSORS), out = {};
+  const sh = spBook_().getSheetByName(SHEET_SPONSORS), out = {};
   if (!sh) return out;
   const v = sh.getDataRange().getValues();
   for (let i = 1; i < v.length; i++) {
@@ -338,7 +347,7 @@ function spInquire_(b) {
   const lines = ['A sponsorship inquiry came in from the APWA Northern Branch sponsor page:',
     'Company: ' + plain(company), 'Contact: ' + plain(name), 'Email: ' + email, 'Phone: ' + (plain(phone) || '(not given)'),
     'Luncheon: ' + (plain(lunch) || '(any)'), 'Message: ' + (plain(msg) || '(none)'),
-    'Reply to this email to answer them. It is logged on the Sponsors tab of the Luncheon Registration Sheet; move its Status along as it progresses.'];
+    'Reply to this email to answer them. It is logged on the APWA Sponsors Sheet; move its Status along as it progresses: ' + spUrl_()];
   MailApp.sendEmail({ to: spContact_(), replyTo: email, name: LS_FROM + ' website', subject: 'Sponsor inquiry: ' + plain(company),
     body: lines.join('\n'), htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px">' + lines.map(function (l) { return '<p>' + lsHtml_(l) + '</p>'; }).join('') + '</div>' });
   return { ok: true };
@@ -394,7 +403,9 @@ function setup() {
   // Listserv: checks this account can open the APWA Members Sheet, and adds its Sign-ups tab.
   try { lsMembers_(); lsSignups_(); Logger.log('Listserv: the APWA Members Sheet is reachable.'); }
   catch (e) { Logger.log('Listserv: cannot use the APWA Members Sheet (' + (e && e.message || e) + '). Share it with this Google account as an editor.'); }
-  spSheet_();
+  // Sponsors: its own Sheet, shared with the sponsor contact.
+  try { spSheet_(); Logger.log('Sponsors: the APWA Sponsors Sheet is ready: ' + spUrl_()); }
+  catch (e) { Logger.log('Sponsors: cannot use the APWA Sponsors Sheet (' + (e && e.message || e) + '). Check SPONSORS_SHEET_ID and share the Sheet with this Google account as an editor.'); }
   fbSheet_();
   MailApp.getRemainingDailyQuota();   // asks for the send-email permission now
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');

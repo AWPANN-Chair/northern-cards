@@ -30,7 +30,7 @@ test('sponsor inquiry: an Inquiry row on Sponsors and an email to the sponsor co
   assert.equal(m.replyTo, 'pat@ray.com');
   assert.match(m.subject, /Sponsor inquiry: Ray Engineering/);
   assert.match(m.body, /Pat Ray[\s\S]*pat@ray\.com[\s\S]*775-555-0100[\s\S]*January Luncheon[\s\S]*We would like to sponsor/);
-  assert.match(m.body, /Sponsors tab/);
+  assert.match(m.body, /APWA Sponsors Sheet/);
 });
 
 test('the sponsor contact is a script property', () => {

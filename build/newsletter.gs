@@ -11,14 +11,14 @@
 //   - the next luncheon: name, date, place, topic, speaker and the Register button (cards site events.json and
 //     event-details.json, which come from Square Online)
 //   - job openings added to the jobs board since the last newsletter (jobs board docs/jobs.json)
-//   - thanks to the last luncheon's sponsors (Paid or Thanked on the Sponsors tab of the Luncheon Registration Sheet)
+//   - thanks to the last luncheon's sponsors (Paid or Thanked on the APWA Sponsors Sheet)
 //   - a Leave the listserv link (the cards site join page)
 
 const NL_TAB = 'Newsletter';
 const NL_CARDS = 'https://awpann-chair.github.io/northern-cards/';
 const NL_JOBS_PAGE = 'https://awpann-chair.github.io/apwa-nn-jobs-board/';
 const NL_JOBS_JSON = NL_JOBS_PAGE + 'jobs.json';
-const NL_CHECKIN_SHEET_ID = '1qJgdiyGR8y0LRa0UboV7UNMiLTg_xjlleGPmR8AGEtY';   // Luncheon Registration (Sponsors tab)
+const NL_SPONSORS_SHEET_ID = 'PASTE_APWA_SPONSORS_SHEET_ID';   // the "APWA Sponsors" Google Sheet (same ID as checkin.gs)
 const NL_TZ = 'America/Los_Angeles';
 const NL_GMAIL_LIMIT = 500, NL_WARN_AT = 450;   // a regular Gmail account may email about 500 recipients a day
 const NL_MAX_JOBS = 12, NL_REBUILD_DAYS = 14;
@@ -77,10 +77,10 @@ function nlMembers_() {
   return out;
 }
 
-// Company names of the Paid or Thanked sponsors of one luncheon (Sponsors tab, Luncheon Registration Sheet).
+// Company names of the Paid or Thanked sponsors of one luncheon (APWA Sponsors Sheet).
 function nlSponsors_(eventId) {
   try {
-    const sh = SpreadsheetApp.openById(NL_CHECKIN_SHEET_ID).getSheetByName('Sponsors');
+    const sh = SpreadsheetApp.openById(NL_SPONSORS_SHEET_ID).getSheetByName('Sponsors');
     if (!sh || !eventId) return [];
     const v = sh.getDataRange().getValues(), h = v[0].map(function (x) { return String(x).trim(); });
     const ce = h.indexOf('Event ID'), cs = h.indexOf('Status'), cc = h.indexOf('Company');
