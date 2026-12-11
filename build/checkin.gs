@@ -47,6 +47,7 @@ function handle_(e) {
   try { b = JSON.parse(e.postData.contents); } catch (_) { return out_({ ok: false, error: 'bad request' }); }
   if (LS_OPS[b.op]) return listserv_(b);   // public: listserv sign-up, confirmed by email
   if (b.op === 'sp-inquire') return locked_(function () { return spInquire_(b); });   // public: sponsor inquiry form
+  if (b.op === 'fb-send') return locked_(function () { return fbSend_(b); });          // public: luncheon feedback form
   if (!keyOk_(b.key)) return out_({ ok: false, error: 'key' });
   if (b.op === 'get') return out_({ ok: true, checks: read_(b.event), now: new Date().toISOString() });
   if (b.op === 'sp-list') return out_({ ok: true, sponsors: spList_() });   // for the table tents (build/attendees.mjs)
@@ -343,6 +344,40 @@ function spInquire_(b) {
   return { ok: true };
 }
 
+// ---- Luncheon feedback ---------------------------------------------------------------------------
+// The feedback page (cards site /feedback/, opened by the Feedback QR on the table tents and the link in the PDH
+// certificate email) posts here. Each response is a row on the Feedback tab; Feedback summary shows the count and
+// average ratings per luncheon. Name and email are optional. No email is sent.
+const SHEET_FEEDBACK = 'Feedback', SHEET_FB_SUMMARY = 'Feedback summary';
+const FB_HEAD = ['Received', 'Event ID', 'Luncheon', 'Overall', 'Speaker/topic', 'Comment', 'Topics wanted', 'Name', 'Email'];
+const FB_DAILY_MAX = 300;
+const FB_SUMMARY_FORMULA = '=QUERY(Feedback!A:I, "select C, count(D), avg(D), avg(E), max(A) where D is not null group by C order by max(A) desc ' +
+  'label C \'Luncheon\', count(D) \'Responses\', avg(D) \'Overall (1-5)\', avg(E) \'Speaker/topic (1-5)\', max(A) \'Latest\'", 1)';
+
+function fbSheet_() {
+  const sh = sheet_(SHEET_FEEDBACK, FB_HEAD);
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  if (!ss.getSheetByName(SHEET_FB_SUMMARY)) ss.insertSheet(SHEET_FB_SUMMARY).getRange(1, 1).setFormula(FB_SUMMARY_FORMULA);
+  return sh;
+}
+function fbRating_(x, required) {
+  if (x === '' || x == null) return required ? null : '';
+  const n = Number(x);
+  return n >= 1 && n <= 5 && Math.floor(n) === n ? n : null;
+}
+
+function fbSend_(b) {
+  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+  const overall = fbRating_(b.overall, true), speaker = fbRating_(b.speaker, false);
+  if (overall === null || speaker === null) return { ok: false, error: 'rating' };
+  let email = '';
+  if (String(b.email || '').trim()) { email = lsEmail_(b.email); if (!email) return { ok: false, error: 'email' }; }
+  if (!mailOk_('FB_ROWS_', FB_DAILY_MAX)) return { ok: false, error: 'busy' };
+  fbSheet_().appendRow([new Date(), lsClean_(b.eventId, 60).replace(/^'/, ''), lsClean_(b.eventName, 120), overall, speaker,
+    lsClean_(b.comment, 1000), lsClean_(b.topics, 300), lsClean_(b.name, 100), email]);
+  return { ok: true };
+}
+
 // Run this once from the editor (select setup, click Run) to create the tabs and grant access.
 function setup() {
   // Also tidies older rows: anyone not checked in gets By and At cleared.
@@ -360,6 +395,7 @@ function setup() {
   try { lsMembers_(); lsSignups_(); Logger.log('Listserv: the APWA Members Sheet is reachable.'); }
   catch (e) { Logger.log('Listserv: cannot use the APWA Members Sheet (' + (e && e.message || e) + '). Share it with this Google account as an editor.'); }
   spSheet_();
+  fbSheet_();
   MailApp.getRemainingDailyQuota();   // asks for the send-email permission now
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');
   Logger.log(p ? 'Ready. The passphrase is set.' : 'Tabs created. Now add the ATTENDEES_PASSPHRASE script property.');
