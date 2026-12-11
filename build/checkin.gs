@@ -223,15 +223,11 @@ function lsJoin_(b) {
   if (!name) return { ok: false, error: 'name' };
   const sh = lsSheet_(), v = sh.getDataRange().getValues(), i = lsFind_(v, email, LS_C.Email);
   const row = i > 0 ? v[i].slice() : [email, '', '', '', '', '', 'web', '', ''];
+  // Already on the list: say so on the page; nothing is added and no email is sent.
+  if (i > 0 && lsStatus_(v[i]) === 'Subscribed') return { ok: true, already: true };
   if (i > 0 && lsRecent_(v[i][LS_C.Requested], LS_RESEND_MIN)) return { ok: true };   // an email went out minutes ago
   if (!lsMailOk_()) return { ok: false, error: 'busy' };
   row[LS_C.Requested] = new Date();
-  if (i > 0 && lsStatus_(v[i]) === 'Subscribed') {
-    lsWrite_(sh, i, row);
-    lsMail_(email, 'You are already on the APWA Northern Nevada Branch listserv',
-      ['Hello ' + name + ',', 'Someone (probably you) asked to join the APWA Northern Nevada Branch listserv with this address. You are already on it, so there is nothing to do.']);
-    return { ok: true };
-  }
   const token = lsToken_();
   row[LS_C.Name] = name;
   if (org) row[LS_C.Organization] = org;

@@ -64,7 +64,9 @@ function hook(op){
     b.disabled=true;m.className='';m.textContent='Sending…';
     try{
       const r=await call(Object.assign({op},d));
-      if(r.ok){count(op==='ls-join'?'listserv/join-sent':'listserv/leave-sent');
+      if(r.ok&&r.already){count('listserv/already');
+        show('<h1>You are already on the list</h1><p class="msg">No email was added: <strong>'+esc(String(d.email).trim())+'</strong> is already a member of the APWA Northern Nevada Branch listserv, so you will keep getting branch emails there.</p><p class="small">Not getting them? Check spam, or email '+MAIL+'. Want to stop? <a href="?leave">Leave the listserv</a></p>');}
+      else if(r.ok){count(op==='ls-join'?'listserv/join-sent':'listserv/leave-sent');
         show('<h1>Check your email</h1><p class="msg">If <strong>'+esc(String(d.email).trim())+'</strong> is right, an email from APWA Northern Nevada Branch is on its way with a link to '+(op==='ls-join'?'confirm you want to join':'confirm you want to leave')+'. Click it within 7 days.</p><p class="small">Nothing there after a few minutes? Check spam, or email '+MAIL+'.</p>');}
       else{m.className='msg err';m.innerHTML=ERR[r.error]||'Something went wrong. Please try again, or email '+MAIL+'.';b.disabled=false}
     }catch(_){m.className='msg err';m.innerHTML='Could not reach the sign-up service. Please try again, or email '+MAIL+'.';b.disabled=false}
