@@ -55,6 +55,12 @@ jobs:
       - name: Build card images
         run: node render.mjs ${{ inputs.force && '--force' || '' }}
         working-directory: build
+      - name: Sponsors for the table tents (from the Sponsors tab)
+        continue-on-error: true   # keeps the last sponsors.json if the Sheet can't be read
+        run: node sponsors.mjs
+        working-directory: build
+        env:
+          ATTENDEES_PASSPHRASE: ${{ secrets.ATTENDEES_PASSPHRASE }}
       - name: Build table tents
         run: node tents.mjs ${{ inputs.force && '--force' || '' }}
         working-directory: build

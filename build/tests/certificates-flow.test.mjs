@@ -62,6 +62,20 @@ test('prepare again fills emails found since, on rows not yet issued', () => {
   assert.equal(w.certs()[1][C.Email], 'typed@x.com');
 });
 
+test('certificate emails end with a feedback link for that luncheon, unless turned off on PDH Settings', () => {
+  const w = world();
+  w.gs.certPrepare(form);
+  w.gs.certMake_(true);
+  const d = w.log.drafts[0];
+  assert.match(d.body, /How was the luncheon\? 1-minute feedback: https:\/\/awpann-chair\.github\.io\/northern-cards\/feedback\/\?e=EV2\s*$/);
+  assert.match(d.o.htmlBody, /<a href="https:\/\/awpann-chair\.github\.io\/northern-cards\/feedback\/\?e=EV2">/);
+  const x = world();
+  x.ss.getSheetByName('PDH Settings').rows.push(['Feedback link in email', 'No']);
+  x.gs.certPrepare(form);
+  x.gs.certMake_(true);
+  assert.doesNotMatch(x.log.drafts[0].body, /feedback/i);
+});
+
 test('make: PDFs for unissued rows, Gmail drafts (never sent), cert numbers, problems reported', () => {
   const w = world();
   w.gs.certPrepare(form);

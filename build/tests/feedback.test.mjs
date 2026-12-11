@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeSpreadsheet, makeServices, loadGs } from './fakes.mjs';
+
+const FB = ['Received', 'Event ID', 'Luncheon', 'Overall', 'Speaker/topic', 'Comment', 'Topics wanted', 'Name', 'Email'];
+const C = Object.fromEntries(FB.map((h, i) => [h, i]));
+function world(opts = {}) {
+  const ss = new FakeSpreadsheet({});
+  const s = makeServices(ss, opts);
+  const gs = loadGs(['checkin.gs'], s.g);
+  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+  return { ss, gs, log: s.log, post, rows: () => (ss.getSheetByName('Feedback') || { rows: [] }).rows };
+}
+const fb = (o = {}) => Object.assign({ op: 'fb-send', eventId: 'EV1', eventName: 'November Luncheon', overall: 5, speaker: '4', comment: 'Great talk', topics: 'Stormwater', name: '', email: '' }, o);
+
+test('feedback: a row on Feedback, a summary tab, no email sent, no passphrase needed', () => {
+  const w = world();
+  assert.deepEqual(w.post(fb()), { ok: true });
+  assert.deepEqual(w.rows()[0], FB);
+  const r = w.rows()[1];
+  assert.equal(Object.prototype.toString.call(r[C.Received]), '[object Date]');
+  assert.deepEqual(r.slice(1), ['EV1', 'November Luncheon', 5, 4, 'Great talk', 'Stormwater', '', '']);
+  assert.equal(w.log.sent.length, 0);
+  const sum = w.ss.getSheetByName('Feedback summary');
+  assert.ok(sum, 'summary tab created');
+  assert.match(String(sum.rows[0][0]), /^=QUERY\(Feedback!/);
+});
+
+test('feedback: overall rating 1-5 is required; speaker rating optional; bad values refused', () => {
+  const w = world();
+  assert.deepEqual(w.post(fb({ overall: '' })), { ok: false, error: 'rating' });
+  assert.deepEqual(w.post(fb({ overall: 6 })), { ok: false, error: 'rating' });
+  assert.deepEqual(w.post(fb({ overall: 2.5 })), { ok: false, error: 'rating' });
+  assert.deepEqual(w.post(fb({ speaker: 9 })), { ok: false, error: 'rating' });
+  assert.deepEqual(w.post(fb({ speaker: '' })), { ok: true });
+  assert.equal(w.rows()[1][C['Speaker/topic']], '');
+  assert.deepEqual(w.post(fb({ email: 'not-an-email' })), { ok: false, error: 'email' });
+  assert.deepEqual(w.post(fb({ email: 'Ann@X.com', name: 'Ann' })), { ok: true });
+  assert.equal(w.rows()[2][C.Email], 'ann@x.com');
+});
+
+test('feedback: text is cleaned (no formulas, no markup, length-limited); bots dropped; daily cap', () => {
+  const w = world();
+  w.post(fb({ comment: '=HYPERLINK("x")<b>' + 'a'.repeat(3000), topics: '+cmd', eventName: '@x' }));
+  const r = w.rows()[1];
+  assert.equal(r[C.Comment][0], "'"); assert.doesNotMatch(r[C.Comment], /[<>]/); assert.ok(r[C.Comment].length <= 1001);
+  assert.equal(r[C['Topics wanted']][0], "'"); assert.equal(r[C.Luncheon][0], "'");
+  assert.deepEqual(w.post(fb({ website: 'spam' })), { ok: true });
+  assert.equal(w.rows().length, 2);
+  const x = world();
+  for (let i = 0; i < 305; i++) x.post(fb());
+  assert.equal(x.rows().length, 301);
+  assert.deepEqual(x.post(fb()), { ok: false, error: 'busy' });
+});

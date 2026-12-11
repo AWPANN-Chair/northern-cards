@@ -22,10 +22,10 @@ for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) set(x, y, [255, 25
 for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.modules.get(r, c))
   for (let y = 0; y < mod; y++) for (let x = 0; x < mod; x++) set((c + quiet) * mod + x, (r + quiet) * mod + y, GREEN);
 
-// Center badge: the same "APWA Northern Branch" logo used on the sponsor code, on a white rounded box.
-const src = PNG.sync.read(fs.readFileSync(path.join(ROOT, 'Sponsor_QR_NorthernBranch.png')));
-const L = { x: 660, y: 862, w: 712, h: 294 };           // logo area inside the sponsor code's badge
-const scale = size / src.width;
+// Center badge: the "APWA Northern Branch" logo (assets/qr-badge.png, cut from the original 2034px sponsor code), on a white rounded box.
+const src = PNG.sync.read(fs.readFileSync(path.join(ROOT, 'assets', 'qr-badge.png')));
+const L = { x: 0, y: 0, w: src.width, h: src.height };
+const scale = size / 2034;                               // badge pixels were sized for a 2034px code
 const BADGE = +(process.env.BADGE || 1);            // badge size relative to the sponsor code's badge
 const lw = Math.round(L.w * scale * BADGE), lh = Math.round(L.h * scale * BADGE);
 const pad = Math.round(28 * scale * BADGE), rad = Math.round(55 * scale * BADGE);

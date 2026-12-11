@@ -22,8 +22,8 @@ function keyOk_(k) {
   return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'apwa-checkin:' + p, Utilities.Charset.UTF_8)) === k;
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function sheet_(name, head) {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
+function sheet_(name, head, book) {
+  const ss = book || SpreadsheetApp.openById(SHEET_ID);
   let sh = ss.getSheetByName(name);
   if (!sh) { sh = ss.insertSheet(name); sh.appendRow(head); sh.setFrozenRows(1); sh.getRange(1, 1, 1, head.length).setFontWeight('bold'); return sh; }
   // Header row deleted or cleared: put it back (above the data if row 1 holds data), so nothing is skipped.
@@ -46,8 +46,11 @@ function handle_(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (_) { return out_({ ok: false, error: 'bad request' }); }
   if (LS_OPS[b.op]) return listserv_(b);   // public: listserv sign-up, confirmed by email
+  if (b.op === 'sp-inquire') return locked_(function () { return spInquire_(b); });   // public: sponsor inquiry form
+  if (b.op === 'fb-send') return locked_(function () { return fbSend_(b); });          // public: luncheon feedback form
   if (!keyOk_(b.key)) return out_({ ok: false, error: 'key' });
   if (b.op === 'get') return out_({ ok: true, checks: read_(b.event), now: new Date().toISOString() });
+  if (b.op === 'sp-list') return out_({ ok: true, sponsors: spList_() });   // for the table tents (build/attendees.mjs)
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -181,15 +184,16 @@ function lsMemberRows_(sh, email) {
   for (let i = 1; i < v.length; i++) if (lsEmail_(v[i][1]) === email) out.push(i + 1);
   return out;
 }
-// Daily cap on sign-up emails, so a flood of requests cannot use up the account's Gmail quota.
-function lsMailOk_() {
+// Daily caps on emails from public pages, so a flood of requests cannot use up the account's Gmail quota.
+function mailOk_(prefix, max) {
   const p = PropertiesService.getScriptProperties();
-  const k = 'LS_MAILS_' + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd');
+  const k = prefix + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd');
   const n = Number(p.getProperty(k) || 0);
-  if (n >= LS_DAILY_MAX) return false;
+  if (n >= max) return false;
   p.setProperty(k, String(n + 1));
   return true;
 }
+function lsMailOk_() { return mailOk_('LS_MAILS_', LS_DAILY_MAX); }
 function lsMail_(to, subject, lines, link, button) {
   const text = lines.join('\n\n') + (link ? '\n\n' + button + ': ' + link : '') +
     '\n\nIf you did not ask for this, ignore this email; nothing changes.\n\nAPWA Northern Nevada Branch';
@@ -264,6 +268,125 @@ function lsConfirm_(token, kind) {
   return { ok: true, status: kind === 'Join' ? 'subscribed' : 'left' };
 }
 
+// ---- Sponsors -----------------------------------------------------------------------------------
+// The sponsor page (cards site /sponsor/, opened by the Sponsor QR code) posts here. Each inquiry becomes a row on
+// the Sponsors tab of the separate Sponsors List Google Sheet (Status: Inquiry) and an email to the sponsor contact, who replies to the sponsor
+// directly. Move Status along by hand: Inquiry > Confirmed > Paid > Thanked (or Declined). Confirmed, Paid and
+// Thanked sponsors show on that luncheon's table tents; Paid ones get a thank-you draft from the APWA PDH menu.
+// The sponsor contact is the script property SPONSOR_EMAIL (Project Settings > Script properties).
+// The Sponsors List Sheet is its own file so it can be shared with the sponsor contact without sharing Luncheon
+// Registration. The same ID is in certificates.gs (thank-you drafts) and newsletter.gs; change all three together.
+const SPONSORS_SHEET_ID = '1F3WGE0UQ42WZNVtGKo1Q8JcibOosK-8LZQeV1667zzA';   // the "Sponsors List" Google Sheet
+const SHEET_SPONSORS = 'Sponsors';
+const SP_HEAD = ['Received', 'Company', 'Contact', 'Email', 'Phone', 'Luncheon', 'Event ID', 'Status', 'Amount', 'Logo', 'Notes', 'Thanked'];
+const SP_C = {}; SP_HEAD.forEach(function (h, i) { SP_C[h] = i; });
+const SP_STATUSES = ['Inquiry', 'Confirmed', 'Paid', 'Thanked', 'Declined'];
+const SP_CONTACT_DEFAULT = 'frankie.vigil@wilson-engineers.com';
+const SP_DAILY_MAX = 30;
+
+function locked_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return out_(fn()); } finally { lock.releaseLock(); }
+}
+function spBook_() { return SpreadsheetApp.openById(SPONSORS_SHEET_ID); }
+function spUrl_() { return 'https://docs.google.com/spreadsheets/d/' + SPONSORS_SHEET_ID + '/edit'; }
+function spSheet_() {
+  const ss = spBook_();
+  const existed = !!ss.getSheetByName(SHEET_SPONSORS);
+  if (!existed) {   // a brand-new Sheet has one empty tab (Sheet1): use it rather than leave it lying around
+    const tabs = ss.getSheets();
+    if (tabs.length === 1 && tabs[0].getLastRow() === 0) tabs[0].setName(SHEET_SPONSORS);
+  }
+  const sh = sheet_(SHEET_SPONSORS, SP_HEAD, ss);
+  if (!existed) {
+    try {   // Status dropdown; not available in the offline test fakes
+      const rule = SpreadsheetApp.newDataValidation().requireValueInList(SP_STATUSES, true).setAllowInvalid(false).build();
+      sh.getRange(2, SP_C.Status + 1, 999, 1).setDataValidation(rule);
+    } catch (e) { /* the dropdown is a convenience */ }
+  }
+  return sh;
+}
+function spContact_() {
+  const e = lsEmail_(PropertiesService.getScriptProperties().getProperty('SPONSOR_EMAIL'));
+  return e || SP_CONTACT_DEFAULT;
+}
+
+// Company names of Confirmed, Paid and Thanked sponsors, by Event ID (shown on that luncheon's table tents).
+function spList_() {
+  const sh = spBook_().getSheetByName(SHEET_SPONSORS), out = {};
+  if (!sh) return out;
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    const ev = String(v[i][SP_C['Event ID']] || '').trim(), co = String(v[i][SP_C.Company] || '').replace(/^'/, '').trim();
+    if (!ev || !co || ['Confirmed', 'Paid', 'Thanked'].indexOf(String(v[i][SP_C.Status]).trim()) < 0) continue;
+    (out[ev] = out[ev] || []).push(co);
+  }
+  return out;
+}
+
+function spInquire_(b) {
+  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+  const email = lsEmail_(b.email);
+  if (!email) return { ok: false, error: 'email' };
+  const name = lsClean_(b.name, 100), company = lsClean_(b.company, 120);
+  if (!name) return { ok: false, error: 'name' };
+  if (!company) return { ok: false, error: 'company' };
+  const phone = lsClean_(b.phone, 40), lunch = lsClean_(b.eventName, 120), eventId = lsClean_(b.eventId, 60).replace(/^'/, '');
+  const msg = lsClean_(b.message, 1000);
+  const sh = spSheet_(), v = sh.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) {
+    if (lsEmail_(v[i][SP_C.Email]) === email && lsRecent_(v[i][SP_C.Received], LS_RESEND_MIN)) return { ok: true };   // a double tap
+  }
+  if (!mailOk_('SP_MAILS_', SP_DAILY_MAX)) return { ok: false, error: 'busy' };
+  const row = SP_HEAD.map(function () { return ''; });
+  row[SP_C.Received] = new Date(); row[SP_C.Company] = company; row[SP_C.Contact] = name; row[SP_C.Email] = email;
+  row[SP_C.Phone] = phone; row[SP_C.Luncheon] = lunch; row[SP_C['Event ID']] = eventId; row[SP_C.Status] = 'Inquiry'; row[SP_C.Notes] = msg;
+  sh.appendRow(row);
+  const plain = function (s) { return String(s || '').replace(/^'/, ''); };
+  const lines = ['A sponsorship inquiry came in from the APWA Northern Branch sponsor page:',
+    'Company: ' + plain(company), 'Contact: ' + plain(name), 'Email: ' + email, 'Phone: ' + (plain(phone) || '(not given)'),
+    'Luncheon: ' + (plain(lunch) || '(any)'), 'Message: ' + (plain(msg) || '(none)'),
+    'Reply to this email to answer them. It is logged on the Sponsors List Sheet; move its Status along as it progresses: ' + spUrl_()];
+  MailApp.sendEmail({ to: spContact_(), replyTo: email, name: LS_FROM + ' website', subject: 'Sponsor inquiry: ' + plain(company),
+    body: lines.join('\n'), htmlBody: '<div style="font-family:Arial,sans-serif;font-size:14px">' + lines.map(function (l) { return '<p>' + lsHtml_(l) + '</p>'; }).join('') + '</div>' });
+  return { ok: true };
+}
+
+// ---- Luncheon feedback ---------------------------------------------------------------------------
+// The feedback page (cards site /feedback/, opened by the Feedback QR on the table tents and the link in the PDH
+// certificate email) posts here. Each response is a row on the Feedback tab; Feedback summary shows the count and
+// average ratings per luncheon. Name and email are optional. No email is sent.
+const SHEET_FEEDBACK = 'Feedback', SHEET_FB_SUMMARY = 'Feedback summary';
+const FB_HEAD = ['Received', 'Event ID', 'Luncheon', 'Overall', 'Speaker/topic', 'Comment', 'Topics wanted', 'Name', 'Email'];
+const FB_DAILY_MAX = 300;
+const FB_SUMMARY_FORMULA = '=QUERY(Feedback!A:I, "select C, count(D), avg(D), avg(E), max(A) where D is not null group by C order by max(A) desc ' +
+  'label C \'Luncheon\', count(D) \'Responses\', avg(D) \'Overall (1-5)\', avg(E) \'Speaker/topic (1-5)\', max(A) \'Latest\'", 1)';
+
+function fbSheet_() {
+  const sh = sheet_(SHEET_FEEDBACK, FB_HEAD);
+  const ss = SpreadsheetApp.openById(SHEET_ID);
+  if (!ss.getSheetByName(SHEET_FB_SUMMARY)) ss.insertSheet(SHEET_FB_SUMMARY).getRange(1, 1).setFormula(FB_SUMMARY_FORMULA);
+  return sh;
+}
+function fbRating_(x, required) {
+  if (x === '' || x == null) return required ? null : '';
+  const n = Number(x);
+  return n >= 1 && n <= 5 && Math.floor(n) === n ? n : null;
+}
+
+function fbSend_(b) {
+  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+  const overall = fbRating_(b.overall, true), speaker = fbRating_(b.speaker, false);
+  if (overall === null || speaker === null) return { ok: false, error: 'rating' };
+  let email = '';
+  if (String(b.email || '').trim()) { email = lsEmail_(b.email); if (!email) return { ok: false, error: 'email' }; }
+  if (!mailOk_('FB_ROWS_', FB_DAILY_MAX)) return { ok: false, error: 'busy' };
+  fbSheet_().appendRow([new Date(), lsClean_(b.eventId, 60).replace(/^'/, ''), lsClean_(b.eventName, 120), overall, speaker,
+    lsClean_(b.comment, 1000), lsClean_(b.topics, 300), lsClean_(b.name, 100), email]);
+  return { ok: true };
+}
+
 // Run this once from the editor (select setup, click Run) to create the tabs and grant access.
 function setup() {
   // Also tidies older rows: anyone not checked in gets By and At cleared.
@@ -280,6 +403,10 @@ function setup() {
   // Listserv: checks this account can open the APWA Members Sheet, and adds its Sign-ups tab.
   try { lsMembers_(); lsSignups_(); Logger.log('Listserv: the APWA Members Sheet is reachable.'); }
   catch (e) { Logger.log('Listserv: cannot use the APWA Members Sheet (' + (e && e.message || e) + '). Share it with this Google account as an editor.'); }
+  // Sponsors: its own Sheet, shared with the sponsor contact.
+  try { spSheet_(); Logger.log('Sponsors: the Sponsors List Sheet is ready: ' + spUrl_()); }
+  catch (e) { Logger.log('Sponsors: cannot use the Sponsors List Sheet (' + (e && e.message || e) + '). Check SPONSORS_SHEET_ID and share the Sheet with this Google account as an editor.'); }
+  fbSheet_();
   MailApp.getRemainingDailyQuota();   // asks for the send-email permission now
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');
   Logger.log(p ? 'Ready. The passphrase is set.' : 'Tabs created. Now add the ATTENDEES_PASSPHRASE script property.');

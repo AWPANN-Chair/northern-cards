@@ -169,6 +169,19 @@ writeIfChanged('join/index.html', read('build/join.html')
   .replace('/*CHECKIN*/""', () => json(checkin))
   .replace('/*GC*/""', () => json(gc)));
 
+// ---- sponsor/ : the red Sponsor a luncheon QR code points here (inquiry form, see checkin.gs) ----
+writeIfChanged('sponsor/index.html', read('build/sponsor.html')
+  .replace('/*CHECKIN*/""', () => json(checkin))
+  .replace('/*GC*/""', () => json(gc))
+  .replace('/*EVENTS*/[]', () => json(events.map(e => ({ id: e.id, name: e.name, when: e.when, end: e.end })))));
+
+// ---- feedback/ : the Feedback QR code on the tents and the PDH certificate email point here (see checkin.gs) ----
+const feedbackEvents = JSON.parse(read('event-details.json')).filter(e => e.id && e.date).map(e => ({ id: e.id, name: e.name, date: e.date }));
+writeIfChanged('feedback/index.html', read('build/feedback.html')
+  .replace('/*CHECKIN*/""', () => json(checkin))
+  .replace('/*GC*/""', () => json(gc))
+  .replace('/*EVENTS*/[]', () => json(feedbackEvents)));
+
 // ---- offline service worker ----
 const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
 const version = crypto.createHash('sha256').update(page).update(read('build/sw.template.js')).digest('hex').slice(0, 12);

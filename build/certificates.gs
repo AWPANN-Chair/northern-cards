@@ -38,7 +38,11 @@ const CERT_DEFAULTS = [
   ['Email message', 'Hi {{FIRST}},\n\nThank you for attending the {{EVENT}} on {{DATE}}. Your certificate of attendance for {{PDH}} professional development hour(s) is attached. Please keep it with your continuing education records.\n\nCertificate number: {{CERT_ID}}\n\n{{SIGNER}}\n{{SIGNER_TITLE}}, {{PROVIDER}}'],
   ['Template document', ''],
   ['Certificates folder', ''],
+  ['Feedback link in email', 'Yes'],
+  ['Sponsor thank-you subject', 'Thank you for sponsoring the APWA Northern Branch luncheon'],
+  ['Sponsor thank-you message', 'Hi {{CONTACT_FIRST}},\n\nOn behalf of the APWA Nevada Chapter, Northern Branch, thank you to {{COMPANY}} for sponsoring {{LUNCHEON}}. Sponsors like you keep our monthly luncheons affordable and help local public works professionals learn and connect.\n\nWe hope to see you at a luncheon soon.\n\n{{SIGNER}}\n{{SIGNER_TITLE}}, {{PROVIDER}}'],
 ];
+const CERT_FEEDBACK_URL = 'https://awpann-chair.github.io/northern-cards/feedback/';   // the luncheon feedback page
 const CERT_TIME_LIMIT_MS = 270000;   // Apps Script stops a run at 6 minutes; leave room to save progress
 
 // ---------- menu ----------
@@ -48,6 +52,8 @@ function onOpen() {
     .addItem('Prepare certificates for an event...', 'certShowPrepare')
     .addItem('Make certificates + Gmail drafts', 'certMakeWithDrafts')
     .addItem('Make certificates only (no email)', 'certMakePdfOnly')
+    .addSeparator()
+    .addItem('Draft sponsor thank-you emails', 'spThankDrafts')
     .addSeparator()
     .addItem('Preview a sample certificate', 'certSample')
     .addItem('Rebuild certificate template', 'certRebuildTemplate')
@@ -558,8 +564,10 @@ function certMake_(drafts) {
       let status = 'PDF only';
       if (drafts) {
         if (certEmailOk_(row.email)) {
-          const text = certFill_(s['Email message'], map);
-          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: certHtml_(text) + (gsig ? '<br><br>' + gsig : '') };
+          const fbUrl = /^\s*(no|n|false|off)\s*$/i.test(String(s['Feedback link in email'])) ? '' : CERT_FEEDBACK_URL + '?e=' + encodeURIComponent(row.eventId || '');
+          const text = certFill_(s['Email message'], map) + (fbUrl ? '\n\nHow was the luncheon? 1-minute feedback: ' + fbUrl : '');
+          const html = fbUrl ? certHtml_(certFill_(s['Email message'], map)) + '<br><br>How was the luncheon? <a href="' + fbUrl + '">1-minute feedback</a>' : certHtml_(text);
+          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: html + (gsig ? '<br><br>' + gsig : '') };
           if (certEmailOk_(s['Reply-to email'])) opts.replyTo = String(s['Reply-to email']).trim();
           GmailApp.createDraft(row.email, certFill_(s['Email subject'], map), text + (gsig ? '\n\n' + certPlain_(gsig) : ''), opts);
           status = 'Gmail draft saved';
@@ -580,6 +588,50 @@ function certMake_(drafts) {
     (prepNotes.length ? '\n\nCould not add: ' + prepNotes.join('; ') : '') +
     (problems.length ? '\n\nSkipped:\n' + problems.join('\n') + '\n\nFix those rows and run it again; finished rows are not redone.' : ''),
     ui.ButtonSet.OK);
+}
+
+// ---------- sponsor thank-you emails ----------
+// The Sponsors tab of the separate Sponsors List Sheet (filled by the sponsor page through checkin.gs; same ID there): every row with Status Paid and an email gets a
+// Gmail draft thank-you (wording on PDH Settings), then Status Thanked and the date. Nothing is sent.
+const CERT_SPONSORS_SHEET_ID = '1F3WGE0UQ42WZNVtGKo1Q8JcibOosK-8LZQeV1667zzA';   // the "Sponsors List" Google Sheet
+function spThankDrafts() {
+  const ui = SpreadsheetApp.getUi();
+  let sh;
+  try { sh = SpreadsheetApp.openById(CERT_SPONSORS_SHEET_ID).getSheetByName('Sponsors'); }
+  catch (e) { ui.alert('Sponsor thank-yous', 'Cannot open the Sponsors List Sheet (' + (e && e.message || e) + '). Check that this Google account can edit it.', ui.ButtonSet.OK); return; }
+  if (!sh) { ui.alert('Sponsor thank-yous', 'The Sponsors List Sheet has no Sponsors tab yet. Run setup in the APWA project to add it.', ui.ButtonSet.OK); return; }
+  const v = sh.getDataRange().getValues(), head = v[0].map(function (h) { return String(h).trim(); });
+  const col = function (h) { return head.indexOf(h); };
+  const cs = col('Status'), ce = col('Email'), cc = col('Company'), cn = col('Contact'), cl = col('Luncheon'), ct = col('Thanked');
+  if (cs < 0 || ce < 0 || cc < 0) { ui.alert('Sponsor thank-yous', 'The Sponsors tab is missing its Status, Email or Company column header.', ui.ButtonSet.OK); return; }
+  const plain = function (x) { return String(x == null ? '' : x).replace(/^'/, '').trim(); };
+  const paid = [], noMail = [];
+  for (let i = 1; i < v.length; i++) {
+    if (plain(v[i][cs]) !== 'Paid') continue;
+    if (certEmailOk_(v[i][ce])) paid.push(i); else noMail.push(plain(v[i][cc]) || 'Row ' + (i + 1));
+  }
+  if (!paid.length) {
+    ui.alert('Sponsor thank-yous', 'No sponsors marked Paid with an email address.' + (noMail.length ? ' Paid without a usable email: ' + noMail.join(', ') + '.' : '') + ' Set Status to Paid on the Sponsors List Sheet, then run this again.', ui.ButtonSet.OK);
+    return;
+  }
+  if (ui.alert('Draft ' + paid.length + ' sponsor thank-you email' + (paid.length === 1 ? '' : 's') + '?',
+    paid.map(function (i) { return '- ' + plain(v[i][cc]); }).join('\n') + '\n\nDrafts are saved in this Google account\'s Gmail. Nothing is sent. Each row is then marked Thanked.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const s = certSettings_(), gsig = certGmailSignature_();
+  let n = 0;
+  paid.forEach(function (i) {
+    const lunch = cl >= 0 ? plain(v[i][cl]) : '';
+    const map = { CONTACT_FIRST: (cn >= 0 && plain(v[i][cn]).split(/\s+/)[0]) || 'there', COMPANY: plain(v[i][cc]),
+      LUNCHEON: lunch ? 'the ' + lunch.replace(/^the\s+/i, '') : 'our monthly luncheon', SIGNER: s['Signed by'], SIGNER_TITLE: s['Signer title'], PROVIDER: s['Provider'] };
+    const text = certFill_(s['Sponsor thank-you message'], map);
+    const opts = { name: s['Provider'] || 'APWA Northern Branch', htmlBody: certHtml_(text) + (gsig ? '<br><br>' + gsig : '') };
+    if (certEmailOk_(s['Reply-to email'])) opts.replyTo = String(s['Reply-to email']).trim();
+    GmailApp.createDraft(String(v[i][ce]).trim(), certFill_(s['Sponsor thank-you subject'], map), text + (gsig ? '\n\n' + certPlain_(gsig) : ''), opts);
+    sh.getRange(i + 1, cs + 1).setValue('Thanked');
+    if (ct >= 0) sh.getRange(i + 1, ct + 1).setValue(new Date());
+    n++;
+  });
+  ui.alert('Sponsor thank-yous', 'Saved ' + n + ' thank-you draft' + (n === 1 ? '' : 's') + ' (open Gmail > Drafts to review and send).' +
+    (noMail.length ? '\n\nPaid but no usable email, so no draft: ' + noMail.join(', ') + '.' : ''), ui.ButtonSet.OK);
 }
 
 // Rechecks Square right before making certificates: a blank Topic or Speaker on a row not yet issued is filled

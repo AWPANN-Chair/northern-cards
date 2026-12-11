@@ -16,19 +16,23 @@ h1{font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:800;f
 .when{font-weight:700;font-size:12.5pt}
 .where{color:#5A6882;font-size:11pt}
 .qrs{display:flex;justify-content:space-between;margin-top:.2in;flex:1;align-items:flex-start}
-.q{width:2.35in;text-align:center}
-.tile{width:2.05in;height:2.05in;margin:0 auto;border:1px solid #D5DCE8;border-radius:.12in;padding:.06in;background:#fff}
+.q{width:1.8in;text-align:center}
+.tile{width:1.68in;height:1.68in;margin:0 auto;border:1px solid #D5DCE8;border-radius:.12in;padding:.06in;background:#fff}
 .tile img{width:100%;height:100%;display:block}
-.q h2{font-size:13pt;margin:.07in 0 0;color:#1B3A6B}
-.q p{font-size:9.5pt;margin:.01in 0 0;color:#5A6882}
+.q h2{font-size:12pt;margin:.07in 0 0;color:#1B3A6B}
+.q p{font-size:9pt;margin:.01in 0 0;color:#5A6882}
+.spons{text-align:center;font-size:11pt;color:#14233F;border-top:1px solid #D5DCE8;padding-top:.08in;margin-top:.06in}
+.spons b{color:#D9481F;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:9.5pt;margin-right:.08in}
 </style></head><body>
 <div id="r"></div>
 <script>
 const E=/*EVENT*/{};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const panel=cls=>'<section class="panel '+cls+'"><div class="head"><img src="../assets/logo.png" alt=""><div><div class="k">Welcome · APWA Northern Branch</div><h1>'+esc(E.name)+'</h1><div class="when">'+esc(E.when)+'</div>'+(E.where?'<div class="where">'+esc(E.where)+'</div>':'')+'</div></div>'+
- '<div class="qrs"><div class="q"><div class="tile"><img src="../Register_QR_NorthernBranch.png"></div><h2>Register for next month</h2><p>Scan to sign up for the next luncheon</p></div>'+
+ '<div class="qrs"><div class="q"><div class="tile"><img src="../Register_QR_NorthernBranch.png"></div><h2>Register for next month</h2><p>Scan to sign up</p></div>'+
  '<div class="q"><div class="tile"><img src="../APWA_Northern_Nevada_QR.png"></div><h2>Join the listserv</h2><p>Scan to sign up for branch emails</p></div>'+
- '<div class="q"><div class="tile"><img src="../Sponsor_QR_NorthernBranch.png"></div><h2>Sponsor a luncheon</h2><p>Scan to email Frankie</p></div></div></section>';
+ '<div class="q"><div class="tile"><img src="../Sponsor_QR_NorthernBranch.png"></div><h2>Sponsor a luncheon</h2><p>Scan to ask about sponsoring</p></div>'+
+ '<div class="q"><div class="tile"><img src="../Feedback_QR_NorthernBranch.png"></div><h2>How was lunch?</h2><p>Scan for 1-minute feedback</p></div></div>'+
+ ((E.sponsors||[]).length?'<div class="spons"><b>Thank you to our sponsors</b>'+E.sponsors.map(esc).join(' · ')+'</div>':'')+'</section>';
 document.getElementById('r').innerHTML=panel('top')+'<div class="fold"></div><div class="foldnote">fold here</div>'+panel('bottom');
 </script></body></html>

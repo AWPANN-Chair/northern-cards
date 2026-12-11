@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Fake Google Apps Script services, just enough to run checkin.gs and certificates.gs offline.
 // loadGs(['checkin.gs', ...]) runs the files in one shared scope, the way Apps Script does.
 import fs from 'node:fs';
@@ -9,6 +10,7 @@ const BUILD = path.resolve(import.meta.dirname, '..');
 export class FakeSheet {
   constructor(name, rows = []) { this.name = name; this.rows = rows.map(r => r.slice()); this.frozen = 0; }
   getName() { return this.name; }
+  setName(n) { this.name = n; return this; }
   getLastRow() { return this.rows.length; }
   getLastColumn() { return this.rows.reduce((m, r) => Math.max(m, r.length), 0); }
   getDataRange() { return this.getRange(1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); }
@@ -47,6 +49,7 @@ class FakeRange {
 export class FakeSpreadsheet {
   constructor(tabs = {}) { this.sheets = Object.entries(tabs).map(([n, rows]) => new FakeSheet(n, rows)); }
   getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; }
+  getSheets() { return this.sheets.slice(); }
   insertSheet(n) { const s = new FakeSheet(n); this.sheets.push(s); return s; }
   getId() { return 'sheet-id'; }
 }
@@ -122,12 +125,14 @@ export function makeServices(ss, opts = {}) {
     createMenu() { const m = { addItem: () => m, addSeparator: () => m, addToUi: () => { log.menu = true; } }; return m; },
   };
   const g = {
-    SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
+    SpreadsheetApp: { openById: id => (opts.byId && opts.byId[id]) || ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null, setProperty: (k, v) => { (opts.props = opts.props || {})[k] = v; } }) },
     MailApp: { sendEmail: m => { log.sent.push(m); }, getRemainingDailyQuota: () => 100 },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => Array.from(createHash(alg).update(String(s), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),   // signed bytes, like Apps Script
       formatDate(d, tz, f) {
         const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'long', day: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
         const mm = String(new Date(Date.parse(p.month + ' 1, 2000')).getMonth() + 1).padStart(2, '0');
@@ -196,4 +201,11 @@ export function loadGs(names, globals) {
   const ctx = vm.createContext({ ...globals });
   for (const nm of names) vm.runInContext(fs.readFileSync(path.join(BUILD, nm), 'utf8'), ctx, { filename: nm });
   return ctx;
+}
+
+// The string value of a top-level const in a .gs file (e.g. a Sheet ID), for tests that route openById by ID.
+export function gsConst(name, key) {
+  const m = fs.readFileSync(path.join(BUILD, name), 'utf8').match(new RegExp('^const ' + key + " = '([^']*)'", 'm'));
+  if (!m) throw new Error(key + ' not found in ' + name);
+  return m[1];
 }
