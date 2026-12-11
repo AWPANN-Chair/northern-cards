@@ -14,7 +14,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - Your name, title, company, and address.
 - Call and Email buttons, each with a Copy button. If a button does nothing on your device, use Copy.
 - **Save contact** QR code: the other person scans it with their phone camera and taps Add Contact.
-- **Join the listserv** QR code: scanning it opens the sign-up page, https://awpann-chair.github.io/northern-cards/join/, where people join or leave the Northern Nevada Branch listserv. See **Listserv sign-up** below.
+- **Join the listserv** QR code: scanning it opens the sign-up page, https://awpann-chair.github.io/northern-cards/join/, where people join or leave the Northern Nevada Branch listserv (the APWA Members Google Sheet). See **Listserv sign-up** below.
 - **Sponsor a luncheon** QR code: scanning it opens an email to Frankie Vigil asking about sponsoring an APWA monthly luncheon, with blanks for name, company, and phone. The image is `Sponsor_QR_NorthernBranch.png`.
 
 ## Put your card on your phone's home screen
@@ -71,19 +71,17 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 
 ## Listserv sign-up
 
-The **Join the listserv** QR code and https://awpann-chair.github.io/northern-cards/join/ let people join or leave the listserv themselves.
+The **Join the listserv** QR code and https://awpann-chair.github.io/northern-cards/join/ let people join or leave the listserv themselves. The list is the **APWA Members** Google Sheet (owned by APWANN.Chair, in the chapter's Drive), and the sign-up page edits it directly.
 
-- **Join:** they enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and are added only when they click it (within 7 days). So no one can sign up someone else. An address that is already on the list gets "You are already on the list" on the page instead, and nothing is added or emailed.
-- **Leave:** the same page has **Leave the listserv**. They enter their address and confirm by the emailed link. The page gives the same answer whether or not an address is on the list.
-- **Where the list is:** the check-in Google Sheet, tab **Listserv** (one row per address: Status is Subscribed, Pending or Left, with dates). The tab **Listserv (send)** shows only subscribed people.
-- **Sending to the list:** open **Listserv (send)**, choose **File > Download > Comma-separated values (.csv)** (or Microsoft Excel), and load that file in List Sender.
-- **Adding people by hand** (an email request, a printed old card, a sign-up sheet): add a row on **Listserv** with their email in column A and name in B, and leave **Status** blank. A blank Status counts as subscribed. To remove someone by hand, set their Status to `Left`.
+- **Join:** people enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and only when they click it (within 7 days) is a row added to the **Members** tab (Name, E-mail Address). So no one can sign up someone else. An address already on Members gets "You are already on the list" on the page, and nothing is added or emailed.
+- **Leave:** the same page has **Leave the listserv**. They enter their address and confirm by the emailed link; then their row is deleted from **Members**. The page gives the same answer whether or not an address is on the list.
+- **Sign-ups tab** (in the APWA Members Sheet): a log of every request, with Pending / Done / Expired / Replaced, the times, and the organization people gave. Pending rows hold the confirmation links; leave the tab in place.
+- **Sending to the list:** **Paste List** A2 holds every address for a Bcc line, as before. For List Sender, open **Members** and choose **File > Download > Microsoft Excel (.xlsx)**, then load that file (download it fresh each time).
+- **Adding or removing people by hand** (an email request, an old printed card): add or delete a row on **Members**, as before.
 - **Limits:** one email per address every 10 minutes, and at most 80 sign-up emails a day (Gmail allows a script 100 a day). A hidden form field quietly drops most bots.
-- **How it works:** the page posts to the same check-in web app (`build/checkin.gs`, the APWA project's `Code.gs`). The join page is made by `build/build.mjs` from `build/join.html`. Page visits, sent links and confirmations are counted in GoatCounter under `listserv/`.
+- **How it works:** the page posts to the check-in web app (`build/checkin.gs`, the APWA project's `Code.gs`), which opens the APWA Members Sheet by its ID (`MEMBERS_SHEET_ID` at the top of the listserv section). If the Sheet is ever replaced, change that ID and redeploy. The join page is made by `build/build.mjs` from `build/join.html`. Page visits, sent links and confirmations are counted in GoatCounter under `listserv/`.
 
-**Install (once), and after updating checkin.gs:** paste the new `build/checkin.gs` into `Code.gs` in the APWA project and save. Pick **setup** in the function list and click **Run**: Google asks for permission to send email as APWANN.Chair (needed for the confirmation emails); allow it. setup also creates the two tabs. Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**.
-
-**Bringing over the existing list (once):** in the Google Sheet that holds today's list, copy the email column and paste it into column A of **Listserv** starting at row 2 (names into B and organizations into C if you have them). Leave Status blank. Check **Listserv (send)** shows them.
+**Install (once), and after updating checkin.gs:** paste the new `build/checkin.gs` into `Code.gs` in the APWA project and save. Pick **setup** in the function list and click **Run**: allow the permissions Google asks for (sending email as APWANN.Chair, and the APWA Members Sheet). The log should say "Listserv: the APWA Members Sheet is reachable." Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**.
 
 ## PDH certificates
 
