@@ -38,9 +38,11 @@ const CERT_DEFAULTS = [
   ['Email message', 'Hi {{FIRST}},\n\nThank you for attending the {{EVENT}} on {{DATE}}. Your certificate of attendance for {{PDH}} professional development hour(s) is attached. Please keep it with your continuing education records.\n\nCertificate number: {{CERT_ID}}\n\n{{SIGNER}}\n{{SIGNER_TITLE}}, {{PROVIDER}}'],
   ['Template document', ''],
   ['Certificates folder', ''],
+  ['Feedback link in email', 'Yes'],
   ['Sponsor thank-you subject', 'Thank you for sponsoring the APWA Northern Branch luncheon'],
   ['Sponsor thank-you message', 'Hi {{CONTACT_FIRST}},\n\nOn behalf of the APWA Nevada Chapter, Northern Branch, thank you to {{COMPANY}} for sponsoring {{LUNCHEON}}. Sponsors like you keep our monthly luncheons affordable and help local public works professionals learn and connect.\n\nWe hope to see you at a luncheon soon.\n\n{{SIGNER}}\n{{SIGNER_TITLE}}, {{PROVIDER}}'],
 ];
+const CERT_FEEDBACK_URL = 'https://awpann-chair.github.io/northern-cards/feedback/';   // the luncheon feedback page
 const CERT_TIME_LIMIT_MS = 270000;   // Apps Script stops a run at 6 minutes; leave room to save progress
 
 // ---------- menu ----------
@@ -562,8 +564,10 @@ function certMake_(drafts) {
       let status = 'PDF only';
       if (drafts) {
         if (certEmailOk_(row.email)) {
-          const text = certFill_(s['Email message'], map);
-          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: certHtml_(text) + (gsig ? '<br><br>' + gsig : '') };
+          const fbUrl = /^\s*(no|n|false|off)\s*$/i.test(String(s['Feedback link in email'])) ? '' : CERT_FEEDBACK_URL + '?e=' + encodeURIComponent(row.eventId || '');
+          const text = certFill_(s['Email message'], map) + (fbUrl ? '\n\nHow was the luncheon? 1-minute feedback: ' + fbUrl : '');
+          const html = fbUrl ? certHtml_(certFill_(s['Email message'], map)) + '<br><br>How was the luncheon? <a href="' + fbUrl + '">1-minute feedback</a>' : certHtml_(text);
+          const opts = { attachments: [pdf.getBlob()], name: s['Provider'] || 'APWA Northern Branch', htmlBody: html + (gsig ? '<br><br>' + gsig : '') };
           if (certEmailOk_(s['Reply-to email'])) opts.replyTo = String(s['Reply-to email']).trim();
           GmailApp.createDraft(row.email, certFill_(s['Email subject'], map), text + (gsig ? '\n\n' + certPlain_(gsig) : ''), opts);
           status = 'Gmail draft saved';
