@@ -11,12 +11,13 @@ import { decode } from './qr.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const P = p => path.join(ROOT, p);
 const events = JSON.parse(fs.readFileSync(P('events.json'), 'utf8'));
-const inputs = ['events.json', 'build/tent.html', 'build/tents.mjs', 'build/qr.mjs', 'assets/logo.png', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png'];
+const SPONSORS = fs.existsSync(P('sponsors.json')) ? JSON.parse(fs.readFileSync(P('sponsors.json'), 'utf8')) : {};   // from sponsors.mjs
+const inputs = ['events.json', 'sponsors.json', 'build/tent.html', 'build/tents.mjs', 'build/qr.mjs', 'assets/logo.png', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png'];
 const day = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(iso));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const pdfName = e => day(e.start) + '-' + slug(e.name) + '.pdf';
 const hash = crypto.createHash('sha256');
-for (const f of inputs) hash.update(fs.readFileSync(P(f)));
+for (const f of inputs) if (fs.existsSync(P(f))) hash.update(fs.readFileSync(P(f)));
 const digest = hash.digest('hex');
 const stamp = P('build/tents.hash');
 const have = fs.existsSync(stamp) ? fs.readFileSync(stamp, 'utf8').trim() : '';
@@ -37,7 +38,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 816, height: 1056, deviceScaleFactor: 2 });
   for (const e of events) {
-    fs.writeFileSync(P('build/tent.out.html'), fs.readFileSync(P('build/tent.html'), 'utf8').replace('/*EVENT*/{}', () => json(e)));
+    fs.writeFileSync(P('build/tent.out.html'), fs.readFileSync(P('build/tent.html'), 'utf8').replace('/*EVENT*/{}', () => json({ ...e, sponsors: SPONSORS[e.id] || [] })));
     await page.goto('about:blank');
     await page.goto(pathToFileURL(P('build/tent.out.html')).href, { waitUntil: 'networkidle0' });
     await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); });
