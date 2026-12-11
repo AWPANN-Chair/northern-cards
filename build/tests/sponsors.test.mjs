@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FakeSpreadsheet, makeServices, loadGs } from './fakes.mjs';
+import crypto from 'node:crypto';
 
 const SP = ['Received', 'Company', 'Contact', 'Email', 'Phone', 'Luncheon', 'Event ID', 'Status', 'Amount', 'Logo', 'Notes', 'Thanked'];
 const C = Object.fromEntries(SP.map((h, i) => [h, i]));
@@ -69,4 +70,13 @@ test('one inquiry per address every 10 minutes; a daily cap on sponsor emails', 
   for (let i = 0; i < 35; i++) x.post(inq({ email: 'p' + i + '@x.com' }));
   assert.equal(x.log.sent.length, 30);
   assert.deepEqual(x.post(inq({ email: 'late@x.com' })), { ok: false, error: 'busy' });
+});
+
+test('sp-list (passphrase only): confirmed, paid and thanked sponsors per luncheon, for the tents', () => {
+  const row = (company, ev, status) => { const r = SP.map(() => ''); r[C.Company] = company; r[C['Event ID']] = ev; r[C.Status] = status; return r; };
+  const w = world({ Sponsors: [SP, row('Ray Engineering', 'EV2', 'Paid'), row("'=Odd Co", 'EV2', 'Confirmed'), row('Maybe Inc', 'EV2', 'Inquiry'),
+    row('No Thanks LLC', 'EV2', 'Declined'), row('Old Co', 'EV1', 'Thanked'), row('Loose Co', '', 'Paid')] }, { props: { ATTENDEES_PASSPHRASE: 'pw' } });
+  assert.deepEqual(w.post({ op: 'sp-list' }), { ok: false, error: 'key' });
+  const key = crypto.createHash('sha256').update('apwa-checkin:pw').digest('hex');
+  assert.deepEqual(w.post({ op: 'sp-list', key }), { ok: true, sponsors: { EV2: ['Ray Engineering', '=Odd Co'], EV1: ['Old Co'] } });
 });

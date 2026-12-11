@@ -49,6 +49,7 @@ function handle_(e) {
   if (b.op === 'sp-inquire') return locked_(function () { return spInquire_(b); });   // public: sponsor inquiry form
   if (!keyOk_(b.key)) return out_({ ok: false, error: 'key' });
   if (b.op === 'get') return out_({ ok: true, checks: read_(b.event), now: new Date().toISOString() });
+  if (b.op === 'sp-list') return out_({ ok: true, sponsors: spList_() });   // for the table tents (build/attendees.mjs)
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -299,6 +300,19 @@ function spSheet_() {
 function spContact_() {
   const e = lsEmail_(PropertiesService.getScriptProperties().getProperty('SPONSOR_EMAIL'));
   return e || SP_CONTACT_DEFAULT;
+}
+
+// Company names of Confirmed, Paid and Thanked sponsors, by Event ID (shown on that luncheon's table tents).
+function spList_() {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(SHEET_SPONSORS), out = {};
+  if (!sh) return out;
+  const v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    const ev = String(v[i][SP_C['Event ID']] || '').trim(), co = String(v[i][SP_C.Company] || '').replace(/^'/, '').trim();
+    if (!ev || !co || ['Confirmed', 'Paid', 'Thanked'].indexOf(String(v[i][SP_C.Status]).trim()) < 0) continue;
+    (out[ev] = out[ev] || []).push(co);
+  }
+  return out;
 }
 
 function spInquire_(b) {

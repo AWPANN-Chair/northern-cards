@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Fake Google Apps Script services, just enough to run checkin.gs and certificates.gs offline.
 // loadGs(['checkin.gs', ...]) runs the files in one shared scope, the way Apps Script does.
 import fs from 'node:fs';
@@ -128,6 +129,8 @@ export function makeServices(ss, opts = {}) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     Utilities: {
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      computeDigest: (alg, s) => Array.from(createHash(alg).update(String(s), 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),   // signed bytes, like Apps Script
       formatDate(d, tz, f) {
         const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: 'long', day: 'numeric', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
         const mm = String(new Date(Date.parse(p.month + ' 1, 2000')).getMonth() + 1).padStart(2, '0');
