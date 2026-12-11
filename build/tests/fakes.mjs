@@ -15,6 +15,7 @@ export class FakeSheet {
   getRange(r, c, nr = 1, nc = 1) { return new FakeRange(this, r, c, nr, nc); }
   appendRow(row) { this.rows.push(Array.from(row)); return this; }
   insertRowBefore(n) { this.rows.splice(n - 1, 0, []); return this; }
+  deleteRow(n) { this.rows.splice(n - 1, 1); return this; }
   setFrozenRows(n) { this.frozen = n; return this; }
   clearContents() { this.rows = []; return this; }
   cell(r, c) { return (this.rows[r - 1] || [])[c - 1] ?? ''; }
@@ -123,7 +124,7 @@ export function makeServices(ss, opts = {}) {
   const g = {
     SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null, setProperty: (k, v) => { (opts.props = opts.props || {})[k] = v; } }) },
-    MailApp: { sendEmail: m => { log.sent.push(m); } },
+    MailApp: { sendEmail: m => { log.sent.push(m); }, getRemainingDailyQuota: () => 100 },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     Utilities: {

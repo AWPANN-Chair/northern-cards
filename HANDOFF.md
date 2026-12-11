@@ -6,7 +6,7 @@ Everything here should belong to the **chapter**, not to one person, so a new ch
 
 | Account | What lives there |
 |---|---|
-| **Google: APWANN.Chair@gmail.com** | The check-in Google Sheet (including the **Listserv** tab, the branch email list), sends the listserv confirmation emails, its Apps Script (the APWA PDH menu), the **APWA** Apps Script project at script.google.com (check-in web app, file `Code.gs`), the **APWA PDH Certificates** Drive folder, the certificate template and `signature.png`, Gmail (certificate drafts), and the Google Cloud project used by List Sender |
+| **Google: APWANN.Chair@gmail.com** | The **APWA Members** Google Sheet (the listserv) and **APWA Board of Direction** Google Sheet, the listserv confirmation emails, the check-in Google Sheet, its Apps Script (the APWA PDH menu), the **APWA** Apps Script project at script.google.com (check-in web app, file `Code.gs`), the **APWA PDH Certificates** Drive folder, the certificate template and `signature.png`, Gmail (certificate drafts), and the Google Cloud project used by List Sender |
 | **GitHub: AWPANN-Chair** | This repository (cards, events, register page, table tents, attendee list), the jobs board (`apwa-nn-jobs-board`), the two repository secrets below, and GitHub Pages |
 | **Square** (the account that runs apwa-northern-nevada.square.site) | Events and registrations. The `SQUARE_TOKEN` secret is an access token from this account |
 | **GoatCounter: apwann-chair** | Card view counts (optional) |
@@ -25,7 +25,7 @@ For each Google and GitHub account, before handing over:
 ## 3. Each new term (checklist)
 
 - [ ] **officers.yml:** set `term:` and update the officers (names, roles, companies, phones, emails). The cards rebuild on their own.
-- [ ] **Join the listserv QR** (`APWA_Northern_Nevada_QR.png`): opens the sign-up page, so nothing to change. The list itself is the **Listserv** tab of the check-in Sheet (README: Listserv sign-up). Watch APWANN.Chair's inbox for people who email instead, and add them by hand.
+- [ ] **Join the listserv QR** (`APWA_Northern_Nevada_QR.png`): opens the sign-up page, so nothing to change. The list is the **APWA Members** Google Sheet in the chapter Drive (Members tab, Paste List, Sign-ups log; README: Listserv sign-up). The board list is the **APWA Board of Direction** Google Sheet: update it for the new board.
 - [ ] **Sponsor QR** (`Sponsor_QR_NorthernBranch.png`): emails the sponsorship contact. Update if that person changes.
 - [ ] **PDH certificates:** on the Sheet's **PDH Settings** tab, change **Signed by** and **Signer title**. In the certificates Drive folder, replace `signature.png` with the new chair's signature (transparent PNG). Run **APWA PDH > Preview a sample certificate** to check.
 - [ ] **Email wording:** the certificate email message on PDH Settings, and the new chair's Gmail signature in APWANN.Chair (Gmail > Settings > Signature; the drafts use it).

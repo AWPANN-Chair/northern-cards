@@ -130,17 +130,18 @@ function rosterKeep_(old, ids, width) {
 }
 
 // ---- Listserv sign-up --------------------------------------------------------------------------
-// The join page (cards site /join/) posts here. Nobody is added or removed until they click the link
-// emailed to that address, so no one can sign up or remove someone else. Emails go out from the account
-// that deployed this web app (APWANN.Chair@gmail.com).
-// Listserv tab: one row per address. "Listserv (send)" tab: only subscribed people; download it as
-// .csv or .xlsx (File > Download) and load it into List Sender.
-// To bring in an existing list: paste emails in column A (names in B, organization in C) and leave
-// Status blank; a blank Status counts as subscribed.
-const SHEET_LISTSERV = 'Listserv';
-const SHEET_LS_SEND = 'Listserv (send)';
-const LS_HEAD = ['Email', 'Name', 'Organization', 'Status', 'Joined', 'Left', 'Source', 'Requested', 'Token'];
-const LS_C = {}; LS_HEAD.forEach(function (h, i) { LS_C[h] = i; });
+// The join page (cards site /join/) posts here. The list is the "APWA Members" Google Sheet: its Members
+// tab (Name, E-mail Address) is the listserv, and its Paste List tab joins the addresses for a Bcc line.
+// Nobody is added or removed until they click the link emailed to that address, so no one can sign up or
+// remove someone else. Then a confirmed join adds a row to Members and a confirmed leave deletes it.
+// Its "Sign-ups" tab logs every request (and holds the pending links). Emails go out from the account that
+// deployed this web app (APWANN.Chair@gmail.com), which must be able to edit the APWA Members Sheet.
+const MEMBERS_SHEET_ID = '1Ha6D1zCwZEp1rypwvt-6jpFk8ejrT2jIsUtbneHSN6c';   // the "APWA Members" Google Sheet
+const SHEET_MEMBERS = 'Members';
+const SHEET_SIGNUPS = 'Sign-ups';
+const MB_HEAD = ['Name', 'E-mail Address'];
+const SU_HEAD = ['Email', 'Name', 'Organization', 'Request', 'Status', 'Requested', 'Done', 'Token'];
+const SU_C = {}; SU_HEAD.forEach(function (h, i) { SU_C[h] = i; });
 const LS_PAGE = 'https://awpann-chair.github.io/northern-cards/join/';
 const LS_FROM = 'APWA Northern Nevada Branch';
 const LS_LINK_DAYS = 7;       // a confirmation link works this long
@@ -152,38 +153,33 @@ function lsEmail_(s) {
   s = String(s || '').trim().toLowerCase();
   return s.length <= 254 && /^[^\s@<>(),;:"\[\]\\]+@[^\s@<>(),;:"\[\]\\]+\.[a-z]{2,}$/.test(s) ? s : '';
 }
-// Plain text, no control characters, and never a formula when written to the Sheet.
+// Plain text, no control characters, and never a formula when written to a Sheet.
 function lsClean_(s, n) {
   s = String(s || '').replace(/[\x00-\x1f\x7f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
   return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
-function lsStatus_(r) { return String(r[LS_C.Status] || '').trim() || (lsEmail_(r[LS_C.Email]) ? 'Subscribed' : ''); }
-function lsRecent_(d, minutes) { return Object.prototype.toString.call(d) === '[object Date]' && Date.now() - d.getTime() < minutes * 60000; }
+function lsIsDate_(d) { return Object.prototype.toString.call(d) === '[object Date]'; }
+function lsRecent_(d, minutes) { return lsIsDate_(d) && Date.now() - d.getTime() < minutes * 60000; }
 function lsToken_() { return Utilities.getUuid().replace(/-/g, '').toLowerCase(); }
 function lsHtml_(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-function lsSheet_() {
-  const sh = sheet_(SHEET_LISTSERV, LS_HEAD);
-  const ss = SpreadsheetApp.openById(SHEET_ID);
-  if (!ss.getSheetByName(SHEET_LS_SEND)) {
-    const s = ss.insertSheet(SHEET_LS_SEND);
-    s.getRange(1, 1, 1, 3).setValues([['Email', 'Name', 'Organization']]).setFontWeight('bold');
-    s.setFrozenRows(1);
-    s.getRange(2, 1).setFormula('=IFERROR(FILTER(Listserv!A2:C, Listserv!A2:A<>"", (Listserv!D2:D="Subscribed")+(Listserv!D2:D="")), "")');
-  }
+function lsBook_() { return SpreadsheetApp.openById(MEMBERS_SHEET_ID); }
+function lsMembers_() {
+  const sh = lsBook_().getSheetByName(SHEET_MEMBERS);
+  if (!sh) throw new Error('the APWA Members Sheet has no "Members" tab');
   return sh;
 }
-function lsFind_(v, key, col) {
-  for (let i = 1; i < v.length; i++) {
-    const x = col === LS_C.Email ? lsEmail_(v[i][col]) : String(v[i][col] || '');
-    if (x && x === key) return i;
-  }
-  return -1;
+function lsSignups_() {
+  const ss = lsBook_();
+  let sh = ss.getSheetByName(SHEET_SIGNUPS);
+  if (!sh) { sh = ss.insertSheet(SHEET_SIGNUPS); sh.appendRow(SU_HEAD); sh.setFrozenRows(1); sh.getRange(1, 1, 1, SU_HEAD.length).setFontWeight('bold'); }
+  return sh;
 }
-function lsWrite_(sh, i, row) {
-  const r = row.slice(0, LS_HEAD.length);
-  while (r.length < LS_HEAD.length) r.push('');
-  if (i > 0) sh.getRange(i + 1, 1, 1, LS_HEAD.length).setValues([r]); else sh.appendRow(r);
+// Rows (1-based) on Members whose E-mail Address is this address.
+function lsMemberRows_(sh, email) {
+  const v = sh.getDataRange().getValues(), out = [];
+  for (let i = 1; i < v.length; i++) if (lsEmail_(v[i][1]) === email) out.push(i + 1);
+  return out;
 }
 // Daily cap on sign-up emails, so a flood of requests cannot use up the account's Gmail quota.
 function lsMailOk_() {
@@ -209,76 +205,63 @@ function listserv_(b) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    if (b.op === 'ls-join') return out_(lsJoin_(b));
-    if (b.op === 'ls-leave') return out_(lsLeave_(b));
-    return out_(lsConfirm_(b.token, b.op === 'ls-bye'));
+    if (b.op === 'ls-join') return out_(lsRequest_(b, 'Join'));
+    if (b.op === 'ls-leave') return out_(lsRequest_(b, 'Leave'));
+    return out_(lsConfirm_(b.token, b.op === 'ls-bye' ? 'Leave' : 'Join'));
   } finally { lock.releaseLock(); }
 }
 
-function lsJoin_(b) {
-  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+// A join or leave request: checks, then a Pending row on Sign-ups and an email with the link.
+function lsRequest_(b, kind) {
+  if (kind === 'Join' && b.website) return { ok: true };       // filled-in hidden field: a bot
   const email = lsEmail_(b.email);
   if (!email) return { ok: false, error: 'email' };
-  const name = lsClean_(b.name, 100), org = lsClean_(b.org, 120);
-  if (!name) return { ok: false, error: 'name' };
-  const sh = lsSheet_(), v = sh.getDataRange().getValues(), i = lsFind_(v, email, LS_C.Email);
-  const row = i > 0 ? v[i].slice() : [email, '', '', '', '', '', 'web', '', ''];
-  // Already on the list: say so on the page; nothing is added and no email is sent.
-  if (i > 0 && lsStatus_(v[i]) === 'Subscribed') return { ok: true, already: true };
-  if (i > 0 && lsRecent_(v[i][LS_C.Requested], LS_RESEND_MIN)) return { ok: true };   // an email went out minutes ago
+  const name = kind === 'Join' ? lsClean_(b.name, 100) : '', org = kind === 'Join' ? lsClean_(b.org, 120) : '';
+  if (kind === 'Join' && !name) return { ok: false, error: 'name' };
+  const member = lsMemberRows_(lsMembers_(), email).length > 0;
+  if (kind === 'Join' && member) return { ok: true, already: true };   // nothing added, no email
+  if (kind === 'Leave' && !member) return { ok: true };              // same answer as for a member: the page does not reveal who is on the list
+  const su = lsSignups_(), v = su.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) {
+    if (lsEmail_(v[i][SU_C.Email]) !== email || v[i][SU_C.Status] !== 'Pending') continue;
+    if (lsRecent_(v[i][SU_C.Requested], LS_RESEND_MIN)) return { ok: true };   // an email went out minutes ago
+  }
   if (!lsMailOk_()) return { ok: false, error: 'busy' };
-  row[LS_C.Requested] = new Date();
+  // An older pending request for this address stops working; only the newest link counts.
+  for (let i = 1; i < v.length; i++) if (lsEmail_(v[i][SU_C.Email]) === email && v[i][SU_C.Status] === 'Pending') {
+    su.getRange(i + 1, SU_C.Status + 1, 1, 1).setValues([['Replaced']]);
+    su.getRange(i + 1, SU_C.Token + 1, 1, 1).setValues([['']]);
+  }
   const token = lsToken_();
-  row[LS_C.Name] = name;
-  if (org) row[LS_C.Organization] = org;
-  row[LS_C.Status] = 'Pending';
-  row[LS_C.Token] = token;
-  if (!row[LS_C.Source]) row[LS_C.Source] = 'web';
-  lsWrite_(sh, i, row);
-  lsMail_(email, 'Confirm: join the APWA Northern Nevada Branch listserv',
-    ['Hello ' + name + ',', 'Please confirm that you want to receive APWA Northern Nevada Branch updates, announcements and events at this address. The link works for ' + LS_LINK_DAYS + ' days.'],
+  su.appendRow([email, name, org, kind, 'Pending', new Date(), '', token]);
+  if (kind === 'Join') lsMail_(email, 'Confirm: join the APWA Northern Nevada Branch listserv',
+    ['Hello ' + name.replace(/^'/, '') + ',', 'Please confirm that you want to receive APWA Northern Nevada Branch updates, announcements and events at this address. The link works for ' + LS_LINK_DAYS + ' days.'],
     LS_PAGE + '?confirm=' + token, 'Yes, add me to the listserv');
-  return { ok: true };
-}
-
-function lsLeave_(b) {
-  const email = lsEmail_(b.email);
-  if (!email) return { ok: false, error: 'email' };
-  const sh = lsSheet_(), v = sh.getDataRange().getValues(), i = lsFind_(v, email, LS_C.Email);
-  // Same answer whether or not the address is on the list, so the page does not reveal who is.
-  if (i < 1 || lsStatus_(v[i]) !== 'Subscribed' || lsRecent_(v[i][LS_C.Requested], LS_RESEND_MIN)) return { ok: true };
-  if (!lsMailOk_()) return { ok: false, error: 'busy' };
-  const row = v[i].slice(), token = lsToken_();
-  row[LS_C.Requested] = new Date();
-  row[LS_C.Token] = token;
-  lsWrite_(sh, i, row);
-  lsMail_(email, 'Confirm: leave the APWA Northern Nevada Branch listserv',
+  else lsMail_(email, 'Confirm: leave the APWA Northern Nevada Branch listserv',
     ['Hello,', 'Please confirm that you want to stop receiving APWA Northern Nevada Branch listserv emails at this address. The link works for ' + LS_LINK_DAYS + ' days.'],
     LS_PAGE + '?bye=' + token, 'Yes, remove me');
   return { ok: true };
 }
 
-function lsConfirm_(token, leaving) {
+// The emailed link was clicked: add to or remove from Members.
+function lsConfirm_(token, kind) {
   token = String(token || '').toLowerCase();
   if (!/^[a-f0-9]{32}$/.test(token)) return { ok: false, error: 'link' };
-  const sh = lsSheet_(), v = sh.getDataRange().getValues(), i = lsFind_(v, token, LS_C.Token);
-  if (i < 1) return { ok: false, error: 'link' };
-  const row = v[i].slice(), req = row[LS_C.Requested];
-  if (Object.prototype.toString.call(req) !== '[object Date]' || Date.now() - req.getTime() > LS_LINK_DAYS * 86400000) return { ok: false, error: 'expired' };
-  const now = new Date();
-  row[LS_C.Token] = '';
-  if (leaving) {
-    if (lsStatus_(row) !== 'Subscribed') return { ok: false, error: 'link' };
-    row[LS_C.Status] = 'Left';
-    row[LS_C.Left] = now;
-  } else {
-    if (lsStatus_(row) !== 'Pending') return { ok: false, error: 'link' };
-    row[LS_C.Status] = 'Subscribed';
-    row[LS_C.Joined] = now;
-    row[LS_C.Left] = '';
+  const su = lsSignups_(), v = su.getDataRange().getValues();
+  let i = -1;
+  for (let k = 1; k < v.length; k++) if (String(v[k][SU_C.Token] || '') === token) { i = k; break; }
+  if (i < 1 || v[i][SU_C.Status] !== 'Pending' || v[i][SU_C.Request] !== kind) return { ok: false, error: 'link' };
+  const req = v[i][SU_C.Requested];
+  if (!lsIsDate_(req) || Date.now() - req.getTime() > LS_LINK_DAYS * 86400000) {
+    su.getRange(i + 1, SU_C.Status + 1, 1, 1).setValues([['Expired']]);
+    return { ok: false, error: 'expired' };
   }
-  lsWrite_(sh, i, row);
-  return { ok: true, status: leaving ? 'left' : 'subscribed' };
+  const email = lsEmail_(v[i][SU_C.Email]), mb = lsMembers_(), rows = lsMemberRows_(mb, email);
+  if (kind === 'Join') { if (!rows.length) mb.appendRow([v[i][SU_C.Name] || email, email]); }
+  else rows.reverse().forEach(function (r) { mb.deleteRow(r); });   // bottom first, so row numbers stay right
+  su.getRange(i + 1, SU_C.Status + 1, 1, 1).setValues([['Done']]);
+  su.getRange(i + 1, SU_C.Done + 1, 1, 2).setValues([[new Date(), '']]);   // Done, Token
+  return { ok: true, status: kind === 'Join' ? 'subscribed' : 'left' };
 }
 
 // Run this once from the editor (select setup, click Run) to create the tabs and grant access.
@@ -294,7 +277,10 @@ function setup() {
     if (w.length && w[0][0] === 'Reg #') for (let i = 1; i < w.length; i++) if (w[i][12] !== 'Yes' && (w[i][13] || w[i][14])) ro.getRange(i + 1, 14, 1, 2).setValues([['', '']]);
   }
   sheet_(SHEET_ROSTER, RO_HEAD);
-  lsSheet_();
+  // Listserv: checks this account can open the APWA Members Sheet, and adds its Sign-ups tab.
+  try { lsMembers_(); lsSignups_(); Logger.log('Listserv: the APWA Members Sheet is reachable.'); }
+  catch (e) { Logger.log('Listserv: cannot use the APWA Members Sheet (' + (e && e.message || e) + '). Share it with this Google account as an editor.'); }
+  MailApp.getRemainingDailyQuota();   // asks for the send-email permission now
   const p = PropertiesService.getScriptProperties().getProperty('ATTENDEES_PASSPHRASE');
   Logger.log(p ? 'Ready. The passphrase is set.' : 'Tabs created. Now add the ATTENDEES_PASSPHRASE script property.');
 }
