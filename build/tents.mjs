@@ -12,7 +12,7 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const P = p => path.join(ROOT, p);
 const events = JSON.parse(fs.readFileSync(P('events.json'), 'utf8'));
 const SPONSORS = fs.existsSync(P('sponsors.json')) ? JSON.parse(fs.readFileSync(P('sponsors.json'), 'utf8')) : {};   // from sponsors.mjs
-const inputs = ['events.json', 'sponsors.json', 'build/tent.html', 'build/tents.mjs', 'build/qr.mjs', 'assets/logo.png', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png'];
+const inputs = ['events.json', 'sponsors.json', 'build/tent.html', 'build/tents.mjs', 'build/qr.mjs', 'assets/logo.png', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png', 'Feedback_QR_NorthernBranch.png'];
 const day = iso => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(iso));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const pdfName = e => day(e.start) + '-' + slug(e.name) + '.pdf';
@@ -29,6 +29,7 @@ const want = [
   decode(fs.readFileSync(P('Register_QR_NorthernBranch.png'))),
   decode(fs.readFileSync(P('APWA_Northern_Nevada_QR.png'))),
   decode(fs.readFileSync(P('Sponsor_QR_NorthernBranch.png'))),
+  decode(fs.readFileSync(P('Feedback_QR_NorthernBranch.png'))),
 ];
 if (want.some(w => !w)) throw new Error('could not read one of the QR source images');
 const json = v => JSON.stringify(v).replace(/</g, '\\x3c');
@@ -52,7 +53,7 @@ try {
       }
       got.push(text === want[i] ? 'ok' : (text ? 'WRONG' : 'unreadable'));
     }
-    const ok = got.length === 3 && got.every(g => g === 'ok');
+    const ok = got.length === want.length && got.every(g => g === 'ok');
     if (!ok) { failed++; console.log('FAIL ' + pdfName(e) + ' ' + got.join(' ')); continue; }
     await page.pdf({ path: P('table-tents/' + pdfName(e)), format: 'Letter', printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } });
     console.log('ok   table-tents/' + pdfName(e));
