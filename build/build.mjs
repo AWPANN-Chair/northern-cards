@@ -164,6 +164,11 @@ writeIfChanged('register/index.html', read('build/register.html')
   .replace('/*SITE*/""', () => json(site))
   .replace('/*GC*/""', () => json(gc)));
 
+// ---- join/ : the navy Join the listserv QR code points here (sign-up confirmed by email, see checkin.gs) ----
+writeIfChanged('join/index.html', read('build/join.html')
+  .replace('/*CHECKIN*/""', () => json(checkin))
+  .replace('/*GC*/""', () => json(gc)));
+
 // ---- offline service worker ----
 const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
 const version = crypto.createHash('sha256').update(page).update(read('build/sw.template.js')).digest('hex').slice(0, 12);

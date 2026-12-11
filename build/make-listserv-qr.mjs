@@ -1,6 +1,7 @@
-// Makes APWA_Northern_Nevada_QR.png: the navy "Join the listserv" QR code. Scanning it opens a pre-written
-// email to the chapter's chair address (APWANN.Chair@gmail.com), so it stays the same when the chair changes.
-// Run once if the address or wording should change: node make-listserv-qr.mjs
+// Makes APWA_Northern_Nevada_QR.png: the navy "Join the listserv" QR code. It opens the join page on the
+// cards site (join/), where people sign up or leave; the check-in web app confirms each request by email.
+// The page address never changes, so this image does not need to be remade when the chair changes.
+// Run once if the design should change: node make-listserv-qr.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import QRCode from 'qrcode';
@@ -8,8 +9,7 @@ import { PNG } from 'pngjs';
 import jsQR from 'jsqr';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const TO = 'APWANN.Chair@gmail.com';
-const URL_ = 'mailto:' + TO + '?subject=' + encodeURIComponent("Northern Nevada Branch APWA Listserve Request") + '&body=' + encodeURIComponent("Name: [INSERT NAME]\n\nHello,\n\nPlease include me in the Northern Nevada Branch of APWA's listserve so that I can receive important Branch updates, announcements, and activities.");
+const URL_ = 'https://awpann-chair.github.io/northern-cards/join/';
 const GREEN = [27, 58, 107];           // APWA navy, as on the original listserv code
 const OUT = path.join(ROOT, 'APWA_Northern_Nevada_QR.png');
 
@@ -41,7 +41,7 @@ for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
 }
 const buf = PNG.sync.write(img);
 // Check it scans at several sizes, the way a phone would see it.
-for (const s of [1, 2, 3, 4, 5]) {   // the code is dense (a long pre-written email), so 1/5 is the smallest check
+for (const s of [1, 2, 4, 8]) {
   const W = Math.floor(size / s), c = new Uint8ClampedArray(W * W * 4);
   for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const a = ((y * s) * size + x * s) * 4, t = (y * W + x) * 4; c[t] = img.data[a]; c[t + 1] = img.data[a + 1]; c[t + 2] = img.data[a + 2]; c[t + 3] = 255; }
   const r = jsQR(c, W, W);

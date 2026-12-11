@@ -38,6 +38,7 @@ class FakeRange {
     return this;
   }
   setValue(x) { return this.setValues([[x]]); }
+  setFormula(f) { return this.setValues([[f]]); }
   setFontWeight() { return this; }
   setNumberFormat() { return this; }
   setWrap() { return this; }
@@ -121,7 +122,8 @@ export function makeServices(ss, opts = {}) {
   };
   const g = {
     SpreadsheetApp: { openById: () => ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null, setProperty: (k, v) => { (opts.props = opts.props || {})[k] = v; } }) },
+    MailApp: { sendEmail: m => { log.sent.push(m); } },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     Utilities: {
@@ -133,6 +135,7 @@ export function makeServices(ss, opts = {}) {
       base64Decode: s => Buffer.from(s, 'base64'),
       newBlob: (data, type, name) => blob(name, data),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
+      getUuid: () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)),
     },
     DriveApp: {
       getFileById: id => { if (!files[id]) throw new Error('no file ' + id); return files[id]; },
