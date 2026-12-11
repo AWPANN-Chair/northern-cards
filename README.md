@@ -116,7 +116,7 @@ It contains the chair's note; the **next luncheon** (name, date, place, topic, s
 
 Gmail lets a regular account email about 500 recipients a day. The menu warns at 450 members; above that, send in two batches or use List Sender.
 
-**Install (once):** open the APWA Members Sheet > **Extensions > Apps Script**, click **+ > Script**, name it `newsletter`, paste `build/newsletter.gs` (raw: https://raw.githubusercontent.com/AWPANN-Chair/northern-cards/main/build/newsletter.gs), save, and reload the Sheet. Optional: **Services (+) > Gmail API** so the draft ends with the account's Gmail signature. The first run asks for permissions (Gmail drafts, reading the Luncheon Registration Sheet and the public event and job lists). The jobs list comes from https://awpann-chair.github.io/apwa-nn-jobs-board/jobs.json, published by the jobs board's weekly refresh.
+**Install (once):** open the APWA Members Sheet > **Extensions > Apps Script**, click **+ > Script**, name it `newsletter`, paste `build/newsletter.gs` (raw: https://raw.githubusercontent.com/AWPANN-Chair/northern-cards/main/build/newsletter.gs), save, and reload the Sheet. Then **Services (+) > Gmail API > Add** (required once the list is over 50: Apps Script's own mail functions allow only 50 recipients on a message, so larger drafts are saved through the Gmail API; it also adds the account's Gmail signature). The first run asks for permissions (Gmail drafts, reading the Sponsors List Sheet and the public event and job lists). The jobs list comes from https://awpann-chair.github.io/apwa-nn-jobs-board/jobs.json, published by the jobs board's weekly refresh.
 
 ## PDH certificates
 
