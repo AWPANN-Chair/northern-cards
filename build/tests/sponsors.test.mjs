@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FakeSpreadsheet, makeServices, loadGs } from './fakes.mjs';
+
+const SP = ['Received', 'Company', 'Contact', 'Email', 'Phone', 'Luncheon', 'Event ID', 'Status', 'Amount', 'Logo', 'Notes', 'Thanked'];
+const C = Object.fromEntries(SP.map((h, i) => [h, i]));
+export function world(tabs = {}, opts = {}) {
+  const ss = new FakeSpreadsheet(tabs);
+  const s = makeServices(ss, opts);
+  const gs = loadGs(['checkin.gs'], s.g);
+  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+  const rows = () => (ss.getSheetByName('Sponsors') || { rows: [] }).rows;
+  return { ss, gs, log: s.log, opts, post, rows };
+}
+const ago = min => new Date(Date.now() - min * 60000);
+const inq = (o = {}) => Object.assign({ op: 'sp-inquire', name: 'Pat Ray', company: 'Ray Engineering', email: 'Pat@Ray.com', phone: '775-555-0100', eventId: 'EV2', eventName: 'January Luncheon', message: 'We would like to sponsor.' }, o);
+
+test('sponsor inquiry: an Inquiry row on Sponsors and an email to the sponsor contact', () => {
+  const w = world();
+  assert.deepEqual(w.post(inq()), { ok: true });
+  assert.deepEqual(w.rows()[0], SP);
+  const r = w.rows()[1];
+  assert.equal(Object.prototype.toString.call(r[C.Received]), '[object Date]');
+  assert.deepEqual([r[C.Company], r[C.Contact], r[C.Email], r[C.Phone], r[C.Luncheon], r[C['Event ID']], r[C.Status], r[C.Notes]],
+    ['Ray Engineering', 'Pat Ray', 'pat@ray.com', '775-555-0100', 'January Luncheon', 'EV2', 'Inquiry', 'We would like to sponsor.']);
+  assert.equal(w.log.sent.length, 1);
+  const m = w.log.sent[0];
+  assert.equal(m.to, 'frankie.vigil@wilson-engineers.com', 'default sponsor contact');
+  assert.equal(m.replyTo, 'pat@ray.com');
+  assert.match(m.subject, /Sponsor inquiry: Ray Engineering/);
+  assert.match(m.body, /Pat Ray[\s\S]*pat@ray\.com[\s\S]*775-555-0100[\s\S]*January Luncheon[\s\S]*We would like to sponsor/);
+  assert.match(m.body, /Sponsors tab/);
+});
+
+test('the sponsor contact is a script property', () => {
+  const w = world({}, { props: { SPONSOR_EMAIL: 'new.contact@x.com' } });
+  w.post(inq());
+  assert.equal(w.log.sent[0].to, 'new.contact@x.com');
+});
+
+test('sponsor inquiry needs name, company and a real email; the hidden field drops bots', () => {
+  const w = world();
+  assert.deepEqual(w.post(inq({ email: 'nope' })), { ok: false, error: 'email' });
+  assert.deepEqual(w.post(inq({ name: ' ' })), { ok: false, error: 'name' });
+  assert.deepEqual(w.post(inq({ company: '' })), { ok: false, error: 'company' });
+  assert.deepEqual(w.post(inq({ website: 'x' })), { ok: true });
+  assert.equal(w.log.sent.length, 0);
+  assert.equal(w.rows().length <= 1, true);
+});
+
+test('sponsor inquiry text cannot become formulas or markup, and is length-limited', () => {
+  const w = world();
+  w.post(inq({ company: '=IMPORTXML("http://x")', message: '<script>x</script>' + 'a'.repeat(3000) }));
+  const r = w.rows()[1];
+  assert.equal(r[C.Company][0], "'");
+  assert.doesNotMatch(r[C.Notes], /[<>]/);
+  assert.ok(r[C.Notes].length <= 1000);
+  assert.doesNotMatch(w.log.sent[0].htmlBody || '', /<script>/);
+});
+
+test('one inquiry per address every 10 minutes; a daily cap on sponsor emails', () => {
+  const w = world();
+  w.post(inq()); w.post(inq());
+  assert.equal(w.rows().length, 2); assert.equal(w.log.sent.length, 1);
+  w.rows()[1][C.Received] = ago(11);
+  w.post(inq());
+  assert.equal(w.rows().length, 3);
+  const x = world();
+  for (let i = 0; i < 35; i++) x.post(inq({ email: 'p' + i + '@x.com' }));
+  assert.equal(x.log.sent.length, 30);
+  assert.deepEqual(x.post(inq({ email: 'late@x.com' })), { ok: false, error: 'busy' });
+});
