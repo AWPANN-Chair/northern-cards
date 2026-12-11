@@ -1,8 +1,8 @@
 // APWA Northern Nevada Branch: monthly newsletter, built as a Gmail draft to the whole listserv.
 //
 // Install (once): open the APWA Members Google Sheet > Extensions > Apps Script, add a file named newsletter.gs,
-// paste this file, save, and reload the Sheet. An "APWA Newsletter" menu appears. Optional: Services (+) > Gmail API
-// so the draft ends with this account's Gmail signature.
+// paste this file, save, and reload the Sheet. An "APWA Newsletter" menu appears. Then Services (+) > Gmail API > Add:
+// needed for lists over 50 (Apps Script's own limit per message), and adds this account's Gmail signature.
 //
 // Each month: type the chair's note on the Newsletter tab, then APWA Newsletter > Build newsletter draft. The draft is
 // addressed to this account with every address on the Members tab in Bcc, and is never sent: open Gmail > Drafts,
@@ -22,6 +22,10 @@ const NL_SPONSORS_SHEET_ID = '1F3WGE0UQ42WZNVtGKo1Q8JcibOosK-8LZQeV1667zzA';   /
 const NL_TZ = 'America/Los_Angeles';
 const NL_GMAIL_LIMIT = 500, NL_WARN_AT = 450;   // a regular Gmail account may email about 500 recipients a day
 const NL_MAX_JOBS = 12, NL_REBUILD_DAYS = 14;
+// Apps Script's GmailApp allows at most 50 recipients on one message, so bigger lists go through the Gmail API
+// service (Services + > Gmail API), which saves the draft with the full Bcc line; Gmail's own ~500 limit applies on Send.
+const NL_GMAILAPP_MAX = 50;
+const NL_FROM_NAME = 'APWA Northern Nevada Branch';
 const NL_DEFAULTS = [
   ['Subject', 'APWA Northern Nevada Branch news: {{MONTH}}'],
   ["Chair's note", ''],
@@ -198,6 +202,21 @@ function nlGmailSignature_() {
   } catch (e) { return ''; }
 }
 
+function nlGmailApi_() { return typeof Gmail !== 'undefined' && !!(Gmail.Users && Gmail.Users.Drafts && Gmail.Users.Drafts.create); }
+
+// The draft as a MIME message (text and HTML parts, UTF-8), for the Gmail API. Bcc is folded one address per line.
+function nlMime_(me, bcc, subject, text, html) {
+  const b64 = function (s) { return Utilities.base64Encode(s, Utilities.Charset.UTF_8); };
+  const wrap = function (s) { return s.replace(/.{1,76}/g, '$&\r\n'); };
+  const enc = function (s) { return '=?UTF-8?B?' + b64(s) + '?='; };
+  const bd = 'nl-' + Utilities.getUuid().replace(/-/g, '');
+  return ['From: ' + enc(NL_FROM_NAME) + ' <' + me + '>', 'To: ' + me, 'Bcc: ' + bcc.join(',\r\n '), 'Subject: ' + enc(subject),
+    'MIME-Version: 1.0', 'Content-Type: multipart/alternative; boundary="' + bd + '"', '',
+    '--' + bd, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64(text)),
+    '--' + bd, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', wrap(b64(html)),
+    '--' + bd + '--', ''].join('\r\n');
+}
+
 function nlBuildDraft() {
   const ui = SpreadsheetApp.getUi();
   const members = nlMembers_();
@@ -210,9 +229,16 @@ function nlBuildDraft() {
   if (ui.alert('Build the ' + d.month + ' newsletter draft?', 'To this account, with ' + members.length + ' members in Bcc. Includes: ' + parts.join('; ') + '.' + warn +
     '\n\nThe draft is saved in Gmail > Drafts. Nothing is sent.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   const me = Session.getEffectiveUser().getEmail() || 'APWANN.Chair@gmail.com';
+  const big = members.length > NL_GMAILAPP_MAX;
+  if (big && !nlGmailApi_()) {
+    ui.alert('Newsletter: one more setup step', 'Apps Script can only put ' + NL_GMAILAPP_MAX + ' recipients on a message by itself, and the list has ' + members.length + '. ' +
+      'Turn on the Gmail API service once: Extensions > Apps Script > Services (+) > Gmail API > Add, then save. Then build the newsletter again.', ui.ButtonSet.OK);
+    return;
+  }
   const sig = nlGmailSignature_();
-  GmailApp.createDraft(me, m.subject, m.text + (sig ? '\n\n' + sig.replace(/<[^>]+>/g, '') : ''),
-    { bcc: members.join(','), name: 'APWA Northern Nevada Branch', htmlBody: m.html + (sig ? '<br>' + sig : '') });
+  const text = m.text + (sig ? '\n\n' + sig.replace(/<[^>]+>/g, '') : ''), html = m.html + (sig ? '<br>' + sig : '');
+  if (big) Gmail.Users.Drafts.create({ message: { raw: Utilities.base64EncodeWebSafe(nlMime_(me, members, m.subject, text, html), Utilities.Charset.UTF_8) } }, 'me');
+  else GmailApp.createDraft(me, m.subject, text, { bcc: members.join(','), name: NL_FROM_NAME, htmlBody: html });
   if (d.jobs) nlJobsDone_(now, d.jobIds, d.rebuild);
   const sh = nlSetup(), v = sh.getDataRange().getValues();
   let row = v.findIndex(function (r) { return String(r[0]).trim() === 'Last built'; });

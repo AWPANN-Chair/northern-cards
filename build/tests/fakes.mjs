@@ -139,6 +139,9 @@ export function makeServices(ss, opts = {}) {
         return f.replace('yyyy', p.year).replace('MMMM', p.month).replace('MM', mm).replace('dd', p.day.padStart(2, '0')).replace(/\bd\b/, p.day);
       },
       base64Decode: s => Buffer.from(s, 'base64'),
+      base64Encode: s => Buffer.from(String(s), 'utf8').toString('base64'),
+      base64EncodeWebSafe: s => Buffer.from(String(s), 'utf8').toString('base64url'),
+      getUuid: () => '1234-5678',
       newBlob: (data, type, name) => blob(name, data),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       getUuid: () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, () => Math.floor(Math.random() * 16).toString(16)),

@@ -15,7 +15,7 @@ const JOBS = [
   { id: 'j2', agency: 'City of Sparks', title: '<b>Inspector</b>', url: 'https://jobs.example/j2', location: 'Sparks, NV', closes: 'Closes in 2 weeks' },
 ];
 
-function world({ members = [['Ann', 'ann@x.com'], ['Bo', 'BO@x.com'], ['Dup', 'ann@x.com'], ['Bad', 'nope'], ['', '']], note = 'Happy holidays!', jobs = JOBS, today = '2026-12-20', answer, props } = {}) {
+function world({ members = [['Ann', 'ann@x.com'], ['Bo', 'BO@x.com'], ['Dup', 'ann@x.com'], ['Bad', 'nope'], ['', '']], note = 'Happy holidays!', jobs = JOBS, today = '2026-12-20', answer, props, gmail } = {}) {
   const ss = new FakeSpreadsheet({ Members: [['Name', 'E-mail Address'], ...members],
     Sponsors: [SP, sp('Ray Engineering', 'EVD', 'Paid'), sp('Wood Rodgers', 'EVD', 'Thanked'), sp('Maybe Inc', 'EVD', 'Inquiry'), sp('Old Co', 'EVN', 'Paid')] });
   const s = makeServices(ss, { answer, props });
@@ -24,6 +24,7 @@ function world({ members = [['Ann', 'ann@x.com'], ['Bo', 'BO@x.com'], ['Dup', 'a
     UrlFetchApp: { fetch(url) { fetched.push(url); const body = /events\.json$/.test(url) ? EVENTS : /event-details\.json$/.test(url) ? DETAILS : /jobs\.json$/.test(url) ? jobs : null;
       return { getResponseCode: () => (body ? 200 : 404), getContentText: () => JSON.stringify(body) }; } },
     Session: { getScriptTimeZone: () => 'America/Los_Angeles', getEffectiveUser: () => ({ getEmail: () => 'apwannchair@gmail.com' }) } };
+  if (gmail) g.Gmail = gmail;
   const gs = loadGs(['newsletter.gs'], g);
   gs.nlToday_ = () => new Date(today + 'T20:00:00Z');
   gs.nlSetup();
@@ -92,4 +93,44 @@ test('newsletter: warns near the Gmail recipient limit, stops when there are no 
   const y = world({ answer: 'NO' });
   y.gs.nlBuildDraft();
   assert.equal(y.log.drafts.length, 0);
+});
+
+// A real Apps Script limit: GmailApp.createDraft throws "Limit Exceeded: Email Recipients Per Message" over 50.
+const fakeGmail = () => { const made = []; return { made, Users: { Drafts: { create: (res, user) => { made.push({ res, user }); return { id: 'r1' }; } }, Settings: { SendAs: { list: () => ({ sendAs: [] }) } } } }; };
+const decode = raw => { const mime = Buffer.from(raw, 'base64url').toString('utf8');
+  const parts = mime.split(/--nl-[^\r\n]+/).map(p => { const m = p.match(/base64\r\n\r\n([\s\S]*)/); return m ? Buffer.from(m[1].replace(/\s+/g, ''), 'base64').toString('utf8') : ''; });
+  const head = mime.split('\r\n\r\n')[0].replace(/\r\n /g, ' ');
+  return { mime, head, rawHead: mime.split('\r\n\r\n')[0], text: parts[1], html: parts[2] }; };
+
+test('newsletter over 50 members: the draft goes through the Gmail API with every member in Bcc, not GmailApp', () => {
+  const many = Array.from({ length: 286 }, (_, i) => ['N' + i, 'p' + i + '@x.com']);
+  const gm = fakeGmail();
+  const w = world({ members: many, gmail: gm });
+  w.gs.nlBuildDraft();
+  assert.equal(w.log.drafts.length, 0, 'GmailApp is not used: it allows only 50 recipients');
+  assert.equal(gm.made.length, 1);
+  assert.equal(gm.made[0].user, 'me');
+  const { head, rawHead, text, html } = decode(gm.made[0].res.message.raw);
+  assert.match(head, /^To: apwannchair@gmail\.com$/m);
+  const bcc = head.match(/^Bcc: (.*)$/m)[1].split(/,\s*/);
+  assert.equal(bcc.length, 286);
+  assert.equal(bcc[0], 'p0@x.com'); assert.equal(bcc[285], 'p285@x.com');
+  assert.ok(rawHead.split('\r\n').every(l => l.length < 998), 'no header line over the RFC limit');
+  const subj = head.match(/^Subject: =\?UTF-8\?B\?(.*)\?=$/m)[1];
+  assert.match(Buffer.from(subj, 'base64').toString('utf8'), /December 2026/);
+  assert.match(text, /Happy holidays!/);
+  assert.match(html, /<a href="https:\/\/apwa-northern-nevada\.square\.site\/product\/jan\/1"/);
+  assert.match(w.log.alerts.at(-1), /Saved the December 2026 newsletter/);
+});
+
+test('newsletter over 50 members without the Gmail API service: explains the setup step, makes no draft, keeps jobs unannounced', () => {
+  const many = Array.from({ length: 60 }, (_, i) => ['N' + i, 'p' + i + '@x.com']);
+  const w = world({ members: many });
+  w.gs.nlBuildDraft();
+  assert.equal(w.log.drafts.length, 0);
+  assert.match(w.log.alerts.at(-1), /50 recipients[\s\S]*Services \(\+\) > Gmail API/);
+  const gm = fakeGmail();
+  const x = world({ members: many, gmail: gm });
+  x.gs.nlBuildDraft();
+  assert.match(decode(gm.made[0].res.message.raw).text, /Civil Engineer II/, 'jobs were not marked as announced by the failed try');
 });
