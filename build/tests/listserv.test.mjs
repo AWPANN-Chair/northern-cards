@@ -93,11 +93,11 @@ test('links expire after 7 days', () => {
   assert.equal(w.rows()[1][C.Status], 'Pending');
 });
 
-test('already subscribed (including an imported row with blank status): a note, no change', () => {
+test('already subscribed (including an imported row with blank status): page says so, nothing added or emailed', () => {
   const w = world({ Listserv: [HEAD, ['Bo@X.com', 'Bo', '', '', '', '', '', '', '']] });
-  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'bo@x.com' }), { ok: true });
-  assert.equal(w.log.sent.length, 1);
-  assert.match(w.log.sent[0].subject, /already on/);
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'bo@x.com' }), { ok: true, already: true });
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'BO@x.com' }), { ok: true, already: true }, 'every time, not only once');
+  assert.equal(w.log.sent.length, 0);
   assert.equal(w.rows()[1][C.Status], '');
   assert.equal(w.rows().length, 2, 'no duplicate row');
 });

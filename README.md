@@ -73,7 +73,7 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 
 The **Join the listserv** QR code and https://awpann-chair.github.io/northern-cards/join/ let people join or leave the listserv themselves.
 
-- **Join:** they enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and are added only when they click it (within 7 days). So no one can sign up someone else.
+- **Join:** they enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and are added only when they click it (within 7 days). So no one can sign up someone else. An address that is already on the list gets "You are already on the list" on the page instead, and nothing is added or emailed.
 - **Leave:** the same page has **Leave the listserv**. They enter their address and confirm by the emailed link. The page gives the same answer whether or not an address is on the list.
 - **Where the list is:** the check-in Google Sheet, tab **Listserv** (one row per address: Status is Subscribed, Pending or Left, with dates). The tab **Listserv (send)** shows only subscribed people.
 - **Sending to the list:** open **Listserv (send)**, choose **File > Download > Comma-separated values (.csv)** (or Microsoft Excel), and load that file in List Sender.
