@@ -591,15 +591,15 @@ function certMake_(drafts) {
 }
 
 // ---------- sponsor thank-you emails ----------
-// The Sponsors tab of the separate APWA Sponsors Sheet (filled by the sponsor page through checkin.gs; same ID there): every row with Status Paid and an email gets a
+// The Sponsors tab of the separate Sponsors List Sheet (filled by the sponsor page through checkin.gs; same ID there): every row with Status Paid and an email gets a
 // Gmail draft thank-you (wording on PDH Settings), then Status Thanked and the date. Nothing is sent.
-const CERT_SPONSORS_SHEET_ID = 'PASTE_APWA_SPONSORS_SHEET_ID';   // the "APWA Sponsors" Google Sheet
+const CERT_SPONSORS_SHEET_ID = '1F3WGE0UQ42WZNVtGKo1Q8JcibOosK-8LZQeV1667zzA';   // the "Sponsors List" Google Sheet
 function spThankDrafts() {
   const ui = SpreadsheetApp.getUi();
   let sh;
   try { sh = SpreadsheetApp.openById(CERT_SPONSORS_SHEET_ID).getSheetByName('Sponsors'); }
-  catch (e) { ui.alert('Sponsor thank-yous', 'Cannot open the APWA Sponsors Sheet (' + (e && e.message || e) + '). Check that this Google account can edit it.', ui.ButtonSet.OK); return; }
-  if (!sh) { ui.alert('Sponsor thank-yous', 'The APWA Sponsors Sheet has no Sponsors tab yet. Run setup in the APWA project to add it.', ui.ButtonSet.OK); return; }
+  catch (e) { ui.alert('Sponsor thank-yous', 'Cannot open the Sponsors List Sheet (' + (e && e.message || e) + '). Check that this Google account can edit it.', ui.ButtonSet.OK); return; }
+  if (!sh) { ui.alert('Sponsor thank-yous', 'The Sponsors List Sheet has no Sponsors tab yet. Run setup in the APWA project to add it.', ui.ButtonSet.OK); return; }
   const v = sh.getDataRange().getValues(), head = v[0].map(function (h) { return String(h).trim(); });
   const col = function (h) { return head.indexOf(h); };
   const cs = col('Status'), ce = col('Email'), cc = col('Company'), cn = col('Contact'), cl = col('Luncheon'), ct = col('Thanked');
@@ -611,7 +611,7 @@ function spThankDrafts() {
     if (certEmailOk_(v[i][ce])) paid.push(i); else noMail.push(plain(v[i][cc]) || 'Row ' + (i + 1));
   }
   if (!paid.length) {
-    ui.alert('Sponsor thank-yous', 'No sponsors marked Paid with an email address.' + (noMail.length ? ' Paid without a usable email: ' + noMail.join(', ') + '.' : '') + ' Set Status to Paid on the APWA Sponsors Sheet, then run this again.', ui.ButtonSet.OK);
+    ui.alert('Sponsor thank-yous', 'No sponsors marked Paid with an email address.' + (noMail.length ? ' Paid without a usable email: ' + noMail.join(', ') + '.' : '') + ' Set Status to Paid on the Sponsors List Sheet, then run this again.', ui.ButtonSet.OK);
     return;
   }
   if (ui.alert('Draft ' + paid.length + ' sponsor thank-you email' + (paid.length === 1 ? '' : 's') + '?',

@@ -15,7 +15,7 @@ A digital business card for each Northern Branch officer (APWA Nevada Chapter, 2
 - Call and Email buttons, each with a Copy button. If a button does nothing on your device, use Copy.
 - **Save contact** QR code: the other person scans it with their phone camera and taps Add Contact.
 - **Join the listserv** QR code: scanning it opens the sign-up page, https://awpann-chair.github.io/northern-cards/join/, where people join or leave the Northern Nevada Branch listserv (the APWA Members Google Sheet). See **Listserv sign-up** below.
-- **Sponsor a luncheon** QR code: scanning it opens the sponsor page, https://awpann-chair.github.io/northern-cards/sponsor/, a short form whose inquiries land on the APWA Sponsors Sheet and in the sponsor contact's inbox (see **Sponsors** below). The image is `Sponsor_QR_NorthernBranch.png`.
+- **Sponsor a luncheon** QR code: scanning it opens the sponsor page, https://awpann-chair.github.io/northern-cards/sponsor/, a short form whose inquiries land on the Sponsors List Sheet and in the sponsor contact's inbox (see **Sponsors** below). The image is `Sponsor_QR_NorthernBranch.png`.
 
 ## Put your card on your phone's home screen
 
@@ -55,7 +55,7 @@ To recreate the image (only if the design should change): `cd build && node make
 
 ## Luncheon table tents
 
-For every upcoming event, a printable table tent is made automatically at https://awpann-chair.github.io/northern-cards/table-tents/. Each one is a single letter page that folds in half along the dashed line, with the event name, date, and place on both sides, plus four QR codes: **Register for next month** (green), **Join the listserv** (navy), **Sponsor a luncheon** (red) and **How was lunch?** (teal, the feedback page). Confirmed and paid sponsors of that luncheon are listed along the bottom as "Thank you to our sponsors" (from the APWA Sponsors Sheet). Print at actual size. New tents appear within a day of adding an event in Square Online, and past ones are removed. Every QR code is checked before a tent is published.
+For every upcoming event, a printable table tent is made automatically at https://awpann-chair.github.io/northern-cards/table-tents/. Each one is a single letter page that folds in half along the dashed line, with the event name, date, and place on both sides, plus four QR codes: **Register for next month** (green), **Join the listserv** (navy), **Sponsor a luncheon** (red) and **How was lunch?** (teal, the feedback page). Confirmed and paid sponsors of that luncheon are listed along the bottom as "Thank you to our sponsors" (from the Sponsors List Sheet). Print at actual size. New tents appear within a day of adding an event in Square Online, and past ones are removed. Every QR code is checked before a tent is published.
 
 The green code skips any event that has already started. So at a luncheon, scanning it opens registration for the following one.
 
@@ -87,14 +87,14 @@ The **Join the listserv** QR code and https://awpann-chair.github.io/northern-ca
 
 The red **Sponsor a luncheon** QR code (cards and table tents) opens https://awpann-chair.github.io/northern-cards/sponsor/. People give their name, company, email, phone (optional), the luncheon they are interested in, and a message.
 
-- **Each inquiry** becomes a row on the **Sponsors** tab of the **APWA Sponsors** Google Sheet (Status **Inquiry**) and an email to the sponsor contact, who replies to the sponsor directly (Reply goes to the sponsor). The sponsor contact is the script property `SPONSOR_EMAIL` in the APWA project (Project Settings > Script properties); without it, Frankie Vigil's address is used. The APWA Sponsors Sheet is separate from Luncheon Registration so it can be shared with the sponsor contact (as an editor) without sharing registrations or feedback. Its ID is `SPONSORS_SHEET_ID` in `checkin.gs`, `CERT_SPONSORS_SHEET_ID` in `certificates.gs` and `NL_SPONSORS_SHEET_ID` in `newsletter.gs`; a test checks the three match.
+- **Each inquiry** becomes a row on the **Sponsors** tab of the **Sponsors List** Google Sheet (Status **Inquiry**) and an email to the sponsor contact, who replies to the sponsor directly (Reply goes to the sponsor). The sponsor contact is the script property `SPONSOR_EMAIL` in the APWA project (Project Settings > Script properties); without it, Frankie Vigil's address is used. The Sponsors List Sheet is separate from Luncheon Registration so it can be shared with the sponsor contact (as an editor) without sharing registrations or feedback. Its ID is `SPONSORS_SHEET_ID` in `checkin.gs`, `CERT_SPONSORS_SHEET_ID` in `certificates.gs` and `NL_SPONSORS_SHEET_ID` in `newsletter.gs`; a test checks the three match.
 - **Move Status along by hand:** Inquiry > Confirmed > Paid > Thanked (or Declined). Fill in Amount, and the **Event ID** if the sponsor changes luncheons (it is the Square event ID; copy it from another row for that luncheon).
 - **Table tents:** Confirmed, Paid and Thanked sponsors of a luncheon are printed on its tents within the hour (`build/sponsors.mjs` reads them with the board passphrase; only company names are published, in `sponsors.json`).
 - **Thank-you emails:** **APWA PDH > Draft sponsor thank-you emails** makes a Gmail draft for every **Paid** sponsor with an email, then marks it **Thanked**. The wording is on **PDH Settings** (Sponsor thank-you subject and message; `{{CONTACT_FIRST}}`, `{{COMPANY}}`, `{{LUNCHEON}}`, `{{SIGNER}}`, `{{SIGNER_TITLE}}`, `{{PROVIDER}}`). Nothing is sent.
 - **Newsletter:** the last luncheon's Paid and Thanked sponsors are thanked in the monthly newsletter.
 - **Limits:** one inquiry per address every 10 minutes and 30 sponsor emails a day; a hidden form field drops most bots.
 
-**Install, for sponsors and feedback (once, after updating checkin.gs):** signed in as the chapter account, create a blank Google Sheet named **APWA Sponsors** and share it with the sponsor contact as an editor (its ID, the long part of its link between `/d/` and `/edit`, goes in the three constants above). Then paste the new `build/checkin.gs` into `Code.gs` in the APWA project, run **setup** (it creates the Sponsors tab in the APWA Sponsors Sheet, and the Feedback and Feedback summary tabs in Luncheon Registration), then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. Paste the new `build/certificates.gs` into the Sheet's own script for the thank-you menu item and the feedback link.
+**Install, for sponsors and feedback (once, after updating checkin.gs):** signed in as the chapter account, create a blank Google Sheet named **Sponsors List** and share it with the sponsor contact as an editor (its ID, the long part of its link between `/d/` and `/edit`, goes in the three constants above). Then paste the new `build/checkin.gs` into `Code.gs` in the APWA project, run **setup** (it creates the Sponsors tab in the Sponsors List Sheet, and the Feedback and Feedback summary tabs in Luncheon Registration), then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. Paste the new `build/certificates.gs` into the Sheet's own script for the thank-you menu item and the feedback link.
 
 ## Luncheon feedback
 
@@ -112,7 +112,7 @@ The **APWA Newsletter** menu in the **APWA Members** Google Sheet builds the mon
 2. **APWA Newsletter > Build newsletter draft.** The confirmation lists what is included.
 3. Open Gmail > Drafts, read it, and click **Send**.
 
-It contains the chair's note; the **next luncheon** (name, date, place, topic, speaker and a **Register** button, from Square Online through the cards site); **job openings** added to the jobs board since the last newsletter (up to 12, plus a link to the rest; set **Include jobs** to No to leave them out); **thanks to the last luncheon's sponsors** (Paid or Thanked on the APWA Sponsors Sheet); and a footer with **Leave the listserv** and sponsor links. Deleting the draft and building it again within 14 days keeps the same job list.
+It contains the chair's note; the **next luncheon** (name, date, place, topic, speaker and a **Register** button, from Square Online through the cards site); **job openings** added to the jobs board since the last newsletter (up to 12, plus a link to the rest; set **Include jobs** to No to leave them out); **thanks to the last luncheon's sponsors** (Paid or Thanked on the Sponsors List Sheet); and a footer with **Leave the listserv** and sponsor links. Deleting the draft and building it again within 14 days keeps the same job list.
 
 Gmail lets a regular account email about 500 recipients a day. The menu warns at 450 members; above that, send in two batches or use List Sender.
 
