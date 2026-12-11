@@ -26,7 +26,9 @@ For each Google and GitHub account, before handing over:
 
 - [ ] **officers.yml:** set `term:` and update the officers (names, roles, companies, phones, emails). The cards rebuild on their own.
 - [ ] **Join the listserv QR** (`APWA_Northern_Nevada_QR.png`): opens the sign-up page, so nothing to change. The list is the **APWA Members** Google Sheet in the chapter Drive (Members tab, Paste List, Sign-ups log; README: Listserv sign-up). The board list is the **APWA Board of Direction** Google Sheet: update it for the new board.
-- [ ] **Sponsor QR** (`Sponsor_QR_NorthernBranch.png`): emails the sponsorship contact. Update if that person changes.
+- [ ] **Sponsors:** the Sponsor QR opens the sponsor page, so nothing to reprint. If the sponsor contact changes, set the `SPONSOR_EMAIL` script property in the APWA project (Project Settings > Script properties) and share the Luncheon Registration Sheet with them. Archive or clear old rows on the **Sponsors** tab if you like (README: Sponsors).
+- [ ] **Newsletter:** the APWA Newsletter menu in the APWA Members Sheet (README: Monthly newsletter). Nothing to change; the first build by a new account asks for permissions.
+- [ ] **Feedback:** the **Feedback** and **Feedback summary** tabs in Luncheon Registration keep every response; nothing to change.
 - [ ] **PDH certificates:** on the Sheet's **PDH Settings** tab, change **Signed by** and **Signer title**. In the certificates Drive folder, replace `signature.png` with the new chair's signature (transparent PNG). Run **APWA PDH > Preview a sample certificate** to check.
 - [ ] **Email wording:** the certificate email message on PDH Settings, and the new chair's Gmail signature in APWANN.Chair (Gmail > Settings > Signature; the drafts use it).
 - [ ] **Rotate `ATTENDEES_PASSPHRASE`** (above).
