@@ -21,6 +21,8 @@ function keyOk_(k) {
   if (!p || !k) return false;
   return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'apwa-checkin:' + p, Utilities.Charset.UTF_8)) === k;
 }
+// Square and other outside text written to a Sheet: a leading = + - @ would make it a formula (or mangle a +1 phone).
+function sheetText_(x) { return typeof x === 'string' && /^[=+\-@]/.test(x) ? "'" + x : x; }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function sheet_(name, head, book) {
   const ss = book || SpreadsheetApp.openById(SHEET_ID);
@@ -74,7 +76,7 @@ function set_(c) {
   const v = sh.getDataRange().getValues();
   const at = new Date(c.at || Date.now());
   // Unticking clears By and At; Updated keeps the time of the latest tap so the newest one wins.
-  const row = [String(c.event), String(c.eventName || ''), String(c.id), String(c.name || ''), !!c.in, c.in ? String(c.by || '') : '', c.in ? at : '', at];
+  const row = [String(c.event), sheetText_(String(c.eventName || '')), String(c.id), sheetText_(String(c.name || '')), !!c.in, c.in ? sheetText_(String(c.by || '')) : '', c.in ? at : '', at];
   for (let i = 1; i < v.length; i++) {
     if (String(v[i][0]) === String(c.event) && String(v[i][2]) === String(c.id)) {
       const last = v[i][7] instanceof Date ? v[i][7] : v[i][6];
@@ -114,7 +116,9 @@ function roster_(events) {
     });
   });
   // Rows of events no longer listed (past luncheons) are kept, so names and emails stay for PDH certificates.
-  const all = rosterKeep_(sh.getDataRange().getValues(), events.map(function (ev) { return ev.id; }), RO_HEAD.length).concat(rows);
+  // Every text cell is guarded, kept rows too: Sheets hands back a quoted '=... as =... and it would become a formula.
+  const all = rosterKeep_(sh.getDataRange().getValues(), events.map(function (ev) { return ev.id; }), RO_HEAD.length).concat(rows)
+    .map(function (r) { return r.map(sheetText_); });
   sh.clearContents();
   sh.getRange(1, 1, 1, RO_HEAD.length).setValues([RO_HEAD]).setFontWeight('bold');
   if (all.length) sh.getRange(2, 1, all.length, RO_HEAD.length).setValues(all);
@@ -190,9 +194,14 @@ function mailOk_(prefix, max) {
   const k = prefix + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd');
   const n = Number(p.getProperty(k) || 0);
   if (n >= max) return false;
+  if (!n) p.getKeys().forEach(function (old) { if (old.indexOf(prefix) === 0 && old !== k) p.deleteProperty(old); });   // first of the day: drop earlier days' counters
   p.setProperty(k, String(n + 1));
   return true;
 }
+// Public forms: the hidden "website" field must stay empty, and the page sends how long the form was open (el, in ms).
+// A post with no el or one faster than a person can fill the form is a script and is dropped quietly.
+const FORM_MIN_MS = 2000;
+function humanOk_(b) { return !b.website && Number(b.el) >= FORM_MIN_MS; }
 function lsMailOk_() { return mailOk_('LS_MAILS_', LS_DAILY_MAX); }
 function lsMail_(to, subject, lines, link, button) {
   const text = lines.join('\n\n') + (link ? '\n\n' + button + ': ' + link : '') +
@@ -217,20 +226,27 @@ function listserv_(b) {
 
 // A join or leave request: checks, then a Pending row on Sign-ups and an email with the link.
 function lsRequest_(b, kind) {
-  if (kind === 'Join' && b.website) return { ok: true };       // filled-in hidden field: a bot
+  if (!humanOk_(b)) return { ok: true };                       // filled-in hidden field or too fast: a bot
   const email = lsEmail_(b.email);
   if (!email) return { ok: false, error: 'email' };
   const name = kind === 'Join' ? lsClean_(b.name, 100) : '', org = kind === 'Join' ? lsClean_(b.org, 120) : '';
   if (kind === 'Join' && !name) return { ok: false, error: 'name' };
   const member = lsMemberRows_(lsMembers_(), email).length > 0;
-  if (kind === 'Join' && member) return { ok: true, already: true };   // nothing added, no email
   if (kind === 'Leave' && !member) return { ok: true };              // same answer as for a member: the page does not reveal who is on the list
   const su = lsSignups_(), v = su.getDataRange().getValues();
   for (let i = v.length - 1; i >= 1; i--) {
-    if (lsEmail_(v[i][SU_C.Email]) !== email || v[i][SU_C.Status] !== 'Pending') continue;
+    if (lsEmail_(v[i][SU_C.Email]) !== email || ['Pending', 'Already'].indexOf(v[i][SU_C.Status]) < 0) continue;
     if (lsRecent_(v[i][SU_C.Requested], LS_RESEND_MIN)) return { ok: true };   // an email went out minutes ago
   }
   if (!lsMailOk_()) return { ok: false, error: 'busy' };
+  // Already a member: the page gives the usual answer (it must not reveal who is on the list); the address is told by email.
+  if (kind === 'Join' && member) {
+    su.appendRow([email, name, org, kind, 'Already', new Date(), new Date(), '']);
+    lsMail_(email, 'You are already on the APWA Northern Nevada Branch listserv',
+      ['Hello ' + name.replace(/^'/, '') + ',', 'Someone (probably you) asked to add this address to the APWA Northern Nevada Branch listserv. It is already on the list, so nothing changed and you will keep getting branch emails here.',
+        'Not getting them? Check your spam folder. To stop them, use Leave the listserv: ' + LS_PAGE + '?leave'], null, '');
+    return { ok: true };
+  }
   // An older pending request for this address stops working; only the newest link counts.
   for (let i = 1; i < v.length; i++) if (lsEmail_(v[i][SU_C.Email]) === email && v[i][SU_C.Status] === 'Pending') {
     su.getRange(i + 1, SU_C.Status + 1, 1, 1).setValues([['Replaced']]);
@@ -261,7 +277,8 @@ function lsConfirm_(token, kind) {
     return { ok: false, error: 'expired' };
   }
   const email = lsEmail_(v[i][SU_C.Email]), mb = lsMembers_(), rows = lsMemberRows_(mb, email);
-  if (kind === 'Join') { if (!rows.length) mb.appendRow([v[i][SU_C.Name] || email, email]); }
+  // Cleaned again: Sheets returns the Sign-ups name '=... as =..., which would land on Members as a formula.
+  if (kind === 'Join') { if (!rows.length) mb.appendRow([lsClean_(v[i][SU_C.Name], 100) || email, email]); }
   else rows.reverse().forEach(function (r) { mb.deleteRow(r); });   // bottom first, so row numbers stay right
   su.getRange(i + 1, SU_C.Status + 1, 1, 1).setValues([['Done']]);
   su.getRange(i + 1, SU_C.Done + 1, 1, 2).setValues([[new Date(), '']]);   // Done, Token
@@ -325,14 +342,17 @@ function spList_() {
   return out;
 }
 
+// Square event IDs are letters and digits only (build.mjs strips the rest), so nothing else can reach the Sheet.
+function spEventId_(s) { return String(s || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 60); }
+
 function spInquire_(b) {
-  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+  if (!humanOk_(b)) return { ok: true };                 // filled-in hidden field or too fast: a bot
   const email = lsEmail_(b.email);
   if (!email) return { ok: false, error: 'email' };
   const name = lsClean_(b.name, 100), company = lsClean_(b.company, 120);
   if (!name) return { ok: false, error: 'name' };
   if (!company) return { ok: false, error: 'company' };
-  const phone = lsClean_(b.phone, 40), lunch = lsClean_(b.eventName, 120), eventId = lsClean_(b.eventId, 60).replace(/^'/, '');
+  const phone = lsClean_(b.phone, 40), lunch = lsClean_(b.eventName, 120), eventId = spEventId_(b.eventId);
   const msg = lsClean_(b.message, 1000);
   const sh = spSheet_(), v = sh.getDataRange().getValues();
   for (let i = v.length - 1; i >= 1; i--) {
@@ -376,13 +396,13 @@ function fbRating_(x, required) {
 }
 
 function fbSend_(b) {
-  if (b.website) return { ok: true };                    // filled-in hidden field: a bot
+  if (!humanOk_(b)) return { ok: true };                 // filled-in hidden field or too fast: a bot
   const overall = fbRating_(b.overall, true), speaker = fbRating_(b.speaker, false);
   if (overall === null || speaker === null) return { ok: false, error: 'rating' };
   let email = '';
   if (String(b.email || '').trim()) { email = lsEmail_(b.email); if (!email) return { ok: false, error: 'email' }; }
   if (!mailOk_('FB_ROWS_', FB_DAILY_MAX)) return { ok: false, error: 'busy' };
-  fbSheet_().appendRow([new Date(), lsClean_(b.eventId, 60).replace(/^'/, ''), lsClean_(b.eventName, 120), overall, speaker,
+  fbSheet_().appendRow([new Date(), spEventId_(b.eventId), lsClean_(b.eventName, 120), overall, speaker,
     lsClean_(b.comment, 1000), lsClean_(b.topics, 300), lsClean_(b.name, 100), email]);
   return { ok: true };
 }

@@ -126,7 +126,8 @@ export function makeServices(ss, opts = {}) {
   };
   const g = {
     SpreadsheetApp: { openById: id => (opts.byId && opts.byId[id]) || ss, getActiveSpreadsheet: () => ss, getUi: () => ui, flush() {} },
-    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null, setProperty: (k, v) => { (opts.props = opts.props || {})[k] = v; } }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: k => (opts.props || {})[k] || null, setProperty: (k, v) => { (opts.props = opts.props || {})[k] = v; },
+      getKeys: () => Object.keys(opts.props || {}), deleteProperty: k => { delete (opts.props || {})[k]; } }) },
     MailApp: { sendEmail: m => { log.sent.push(m); }, getRemainingDailyQuota: () => 100 },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     ContentService: { createTextOutput: s => ({ s, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },

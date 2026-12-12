@@ -170,7 +170,7 @@ function showEvent(){
 
 // ---- Attendees tab (board only; the list is encrypted with the board passphrase) ----
 const CK_URL=/*CHECKIN*/"";
-let ATT=null,CKEY=null,SH={ev:null,checks:{},status:''},POLL=null;
+let ATT=null,CKEY=null,SH={ev:null,checks:{},status:''},POLL=null,ONLINE=null;
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}}
 function stored(k){try{return localStorage.getItem(k)}catch(_){return null}}
@@ -222,7 +222,7 @@ async function sync(ev,redraw){
   }finally{syncing=false}
   if(redraw)redraw();
 }
-function stopPoll(){if(POLL){clearInterval(POLL);POLL=null}}
+function stopPoll(){if(POLL){clearInterval(POLL);POLL=null}if(ONLINE){removeEventListener('online',ONLINE);ONLINE=null}}
 function tabsHtml(cur){
   return M.map(function(x){return '<a href="#'+x.slug+'" data-s="'+x.slug+'"'+(x.slug===cur?' aria-current="true"':'')+'>'+esc(x.name.split(' ')[0])+' '+esc(x.name.split(' ').slice(-1)[0][0])+'.</a>'}).join('')
     +'<a href="#attendees" data-s="attendees" class="lock"'+(cur==='attendees'?' aria-current="true"':'')+'>Attendees</a>';
@@ -349,7 +349,7 @@ function renderAttendees(){
   if(CK_URL){
     sync(curEv().id,list);
     POLL=setInterval(function(){if(document.visibilityState==='visible'&&$('#alist'))sync(curEv().id,list)},6000);
-    addEventListener('online',function(){if($('#alist'))sync(curEv().id,list)});
+    ONLINE=function(){if($('#alist'))sync(curEv().id,list)};addEventListener('online',ONLINE);
   }
 }
 function go(){if(location.hash==='#attendees')renderAttendees();else render(cur())}

@@ -8,7 +8,7 @@ function world(opts = {}) {
   const ss = new FakeSpreadsheet({});
   const s = makeServices(ss, opts);
   const gs = loadGs(['checkin.gs'], s.g);
-  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify({ el: 5000, ...b }) } }).s);   // el: the form was open 5 s
   return { ss, gs, log: s.log, post, rows: () => (ss.getSheetByName('Feedback') || { rows: [] }).rows };
 }
 const fb = (o = {}) => Object.assign({ op: 'fb-send', eventId: 'EV1', eventName: 'November Luncheon', overall: 5, speaker: '4', comment: 'Great talk', topics: 'Stormwater', name: '', email: '' }, o);
@@ -51,4 +51,12 @@ test('feedback: text is cleaned (no formulas, no markup, length-limited); bots d
   for (let i = 0; i < 305; i++) x.post(fb());
   assert.equal(x.rows().length, 301);
   assert.deepEqual(x.post(fb()), { ok: false, error: 'busy' });
+});
+
+test('feedback: Event ID keeps only letters and digits; too-fast posts dropped quietly', () => {
+  const w = world();
+  w.post(fb({ eventId: '+HYPERLINK("x")' }));
+  assert.equal(w.rows()[1][C['Event ID']], 'HYPERLINKx');
+  assert.deepEqual(w.post(fb({ el: 100 })), { ok: true });
+  assert.equal(w.rows().length, 2);
 });

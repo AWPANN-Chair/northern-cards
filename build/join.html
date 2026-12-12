@@ -37,6 +37,9 @@ async function call(body){
   const r=await fetch(CK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)});
   return r.json();
 }
+const T0={t:Date.now()};
+// The server drops posts made faster than a person fills a form (checkin.gs FORM_MIN_MS); el is how long the form was open.
+const human=async d=>{const w=2500-(Date.now()-T0.t);if(w>0)await new Promise(r=>setTimeout(r,w));d.el=Date.now()-T0.t;return d};
 function show(html){v.innerHTML=html}
 function joinForm(note){
   show((note||'')+'<h1>Join the listserv</h1><p>Get APWA Northern Nevada Branch updates, luncheon announcements and events by email.</p>'+
@@ -51,11 +54,13 @@ function joinForm(note){
 function leaveForm(note){
   show((note||'')+'<h1>Leave the listserv</h1><p>Enter the address that gets the emails. We send a link to confirm.</p>'+
   '<form id="f" novalidate><label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" required maxlength="254">'+
+  '<div class="hp" aria-hidden="true"><label for="w">Website</label><input id="w" name="website" tabindex="-1" autocomplete="off"></div>'+
   '<button id="b">Send the link</button><p id="m"></p></form><p class="small"><a href="./">Join instead</a></p>');
   hook('ls-leave');
 }
 function hook(op){
   const f=document.getElementById('f'),b=document.getElementById('b'),m=document.getElementById('m');
+  T0.t=Date.now();
   f.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const d=Object.fromEntries(new FormData(f));
@@ -63,10 +68,8 @@ function hook(op){
     if(op==='ls-join'&&!String(d.name||'').trim()){m.className='msg err';m.innerHTML=ERR.name;return}
     b.disabled=true;m.className='';m.textContent='Sending…';
     try{
-      const r=await call(Object.assign({op},d));
-      if(r.ok&&r.already){count('listserv/already');
-        show('<h1>You are already on the list</h1><p class="msg">No email was added: <strong>'+esc(String(d.email).trim())+'</strong> is already a member of the APWA Northern Nevada Branch listserv, so you will keep getting branch emails there.</p><p class="small">Not getting them? Check spam, or email '+MAIL+'. Want to stop? <a href="?leave">Leave the listserv</a></p>');}
-      else if(r.ok){count(op==='ls-join'?'listserv/join-sent':'listserv/leave-sent');
+      const r=await call(await human(Object.assign({op},d)));
+      if(r.ok){count(op==='ls-join'?'listserv/join-sent':'listserv/leave-sent');
         show('<h1>Check your email</h1><p class="msg">If <strong>'+esc(String(d.email).trim())+'</strong> is right, an email from APWA Northern Nevada Branch is on its way with a link to '+(op==='ls-join'?'confirm you want to join':'confirm you want to leave')+'. Click it within 7 days.</p><p class="small">Nothing there after a few minutes? Check spam, or email '+MAIL+'.</p>');}
       else{m.className='msg err';m.innerHTML=ERR[r.error]||'Something went wrong. Please try again, or email '+MAIL+'.';b.disabled=false}
     }catch(_){m.className='msg err';m.innerHTML='Could not reach the sign-up service. Please try again, or email '+MAIL+'.';b.disabled=false}
@@ -76,11 +79,11 @@ async function confirm(op,token){
   show('<h1>One moment…</h1>');
   try{
     const r=await call({op,token});
+    history.replaceState(null,'',location.pathname);   // only once the link was used: after a network error, reloading retries it
     if(r.ok&&r.status==='subscribed'){count('listserv/joined');show('<h1>You are on the list</h1><p class="msg">Thanks! You will get APWA Northern Nevada Branch updates and luncheon announcements by email.</p><p class="small"><a href="https://awpann-chair.github.io/northern-cards/register/">Register for the next luncheon</a></p>')}
     else if(r.ok&&r.status==='left'){count('listserv/left');show('<h1>You have left the listserv</h1><p class="msg">You will not get listserv emails at this address any more. Changed your mind? <a href="./">Join again</a>.</p>')}
     else (op==='ls-bye'?leaveForm:joinForm)('<p class="msg err">'+(ERR[r.error]||ERR.link)+'</p>');
   }catch(_){show('<p class="msg err">Could not reach the sign-up service. Please reload this page in a minute, or email '+MAIL+'.</p>')}
-  history.replaceState(null,'',location.pathname);
 }
 if(!CK){show('<h1>Join the listserv</h1><p class="msg">Email '+MAIL+' to join or leave the listserv.</p>')}
 else if(q.get('confirm'))confirm('ls-confirm',q.get('confirm'));

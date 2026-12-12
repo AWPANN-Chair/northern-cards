@@ -27,7 +27,7 @@ test('the Sponsors List Sheet ID is the same in checkin.gs, certificates.gs and 
 test('a sponsor inquiry goes to the Sponsors List Sheet, not Luncheon Registration, and the email links to it', () => {
   const { reg, spBook, s } = two({ Sponsors: [SP] });
   const gs = loadGs(['checkin.gs'], s.g);
-  const r = JSON.parse(gs.doPost({ postData: { contents: JSON.stringify({ op: 'sp-inquire', name: 'Pat Ray', company: 'Ray Engineering', email: 'pat@ray.com', eventId: 'EV2', eventName: 'January Luncheon' }) } }).s);
+  const r = JSON.parse(gs.doPost({ postData: { contents: JSON.stringify({ op: 'sp-inquire', name: 'Pat Ray', company: 'Ray Engineering', email: 'pat@ray.com', eventId: 'EV2', eventName: 'January Luncheon', el: 5000 }) } }).s);
   assert.deepEqual(r, { ok: true });
   assert.equal(spBook.getSheetByName('Sponsors').rows.length, 2);
   assert.equal(reg.getSheetByName('Sponsors'), null);

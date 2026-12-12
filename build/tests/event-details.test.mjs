@@ -31,3 +31,7 @@ test('Speaker: line wins over About:, entities decoded, PDH read when given', ()
   assert.equal(parseDetails('<p>Earn 1 PDH</p>').pdh, 1);
   assert.deepEqual(parseDetails(''), { topic: '', speaker: '', pdh: null });
 });
+
+test('malformed or out-of-range entities are left as written, never throw', () => {
+  assert.equal(parseDetails('<p>Topic: A &#abc; B &#x110000; C &#99999999999; D &#x41;&#66;</p>').topic, 'A &#abc; B &#x110000; C &#99999999999; D AB');
+});

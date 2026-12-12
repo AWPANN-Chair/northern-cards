@@ -184,6 +184,9 @@ writeIfChanged('feedback/index.html', read('build/feedback.html')
 
 // ---- offline service worker ----
 const core = ['./', 'index.html', 'APWA_Northern_Nevada_QR.png', 'Sponsor_QR_NorthernBranch.png', 'Register_QR_NorthernBranch.png', 'assets/logo.png', 'assets/icon-180.png'];
-const version = crypto.createHash('sha256').update(page).update(read('build/sw.template.js')).digest('hex').slice(0, 12);
+// The images are served cache-first, so their contents go into the version too: a new QR or logo reaches returning visitors.
+const hash = crypto.createHash('sha256').update(page).update(read('build/sw.template.js'));
+for (const f of core) if (f !== './' && f !== 'index.html' && fs.existsSync(path.join(ROOT, f))) hash.update(fs.readFileSync(path.join(ROOT, f)));
+const version = hash.digest('hex').slice(0, 12);
 writeIfChanged('sw.js', read('build/sw.template.js').replace('__VERSION__', version).replace('/*CORE*/[]', JSON.stringify(core)));
 console.log('build done:', officers.length, 'officers,', events.length, 'events');

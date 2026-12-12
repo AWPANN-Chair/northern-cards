@@ -6,10 +6,10 @@
 // "TBD" / "TBA" count as blank.
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const decode = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e) => {
-  if (e[0] === '#') return String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
-  return ENT[e.toLowerCase()] ?? m;
-});
+// Numeric entities: decimal &#39; or hex &#x27;; anything malformed or out of range is left as written.
+const cp = (n, m) => (n <= 0x10ffff ? String.fromCodePoint(n) : m);
+const decode = s => s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, d, h, e) =>
+  d ? cp(parseInt(d, 10), m) : h ? cp(parseInt(h, 16), m) : ENT[e.toLowerCase()] ?? m);
 const lines = html => decode(String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n').replace(/<[^>]+>/g, ''))
   .split('\n').map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
 const blank = s => (/^(tbd|tba|n\/?a)\.?$/i.test(s) ? '' : s);

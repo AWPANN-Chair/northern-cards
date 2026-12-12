@@ -10,7 +10,7 @@ function world(members = [['Bo Diaz', 'Bo@X.com'], ['Cy Lee', 'cy@x.com']], opts
   const ss = new FakeSpreadsheet({ Members: [MB, ...members], 'Paste List': [['Copy cell A2'], ['=TEXTJOIN("; ",TRUE,Members!B2:B999)']] });
   const s = makeServices(ss, opts);
   const gs = loadGs(['checkin.gs'], s.g);
-  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify(b) } }).s);
+  const post = b => JSON.parse(gs.doPost({ postData: { contents: JSON.stringify({ el: 5000, ...b }) } }).s);   // el: the form was open 5 s
   const mem = () => ss.getSheetByName('Members').rows;
   const su = () => ss.getSheetByName('Sign-ups').rows;
   const tokenIn = m => (m.body.match(/[?&](?:confirm|bye)=([a-f0-9]{32})/) || [])[1];
@@ -40,12 +40,38 @@ test('join: a pending sign-up and a confirmation email; the link adds a row to M
   assert.equal(w.mem().length, 4);
 });
 
-test('already on Members (any letter case): page says so, nothing added or emailed', () => {
+test('already on Members (any letter case): same answer as a new sign-up, the address is told by email (throttled), nothing added', () => {
   const w = world();
-  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'bo@x.com' }), { ok: true, already: true });
-  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'BO@X.COM' }), { ok: true, already: true });
-  assert.equal(w.log.sent.length, 0);
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'bo@x.com' }), { ok: true });
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Bo', email: 'BO@X.COM' }), { ok: true });
+  assert.equal(w.log.sent.length, 1, 'one email per address every 10 minutes');
+  assert.equal(w.log.sent[0].to, 'bo@x.com');
+  assert.match(w.log.sent[0].subject, /already on/);
+  assert.doesNotMatch(w.log.sent[0].body, /confirm=/);
+  assert.equal(w.su()[1][S.Status], 'Already');
   assert.equal(w.mem().length, 3);
+  w.su()[1][S.Requested] = ago(11);
+  w.post({ op: 'ls-join', name: 'Bo', email: 'bo@x.com' });
+  assert.equal(w.log.sent.length, 2);
+});
+
+test('fill-time check: a post with no form time or faster than 2 s is dropped quietly (join and leave)', () => {
+  const w = world();
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Ann', email: 'ann@x.com', el: 300 }), { ok: true });
+  assert.deepEqual(w.post({ op: 'ls-join', name: 'Ann', email: 'ann@x.com', el: undefined }), { ok: true });
+  assert.deepEqual(w.post({ op: 'ls-leave', email: 'bo@x.com', el: 'x' }), { ok: true });
+  assert.deepEqual(w.post({ op: 'ls-leave', email: 'bo@x.com', website: 'spam' }), { ok: true });
+  assert.equal(w.log.sent.length, 0);
+  assert.equal(w.ss.getSheetByName('Sign-ups'), null);
+});
+
+test('daily counters: the first count of a day deletes earlier days\' counters of that kind only', () => {
+  const props = { LS_MAILS_2020_01_01: '80', 'LS_MAILS_2020-01-02': '5', 'SP_MAILS_2020-01-02': '3', ATTENDEES_PASSPHRASE: 'pw' };
+  const w = world(undefined, { props });
+  w.post({ op: 'ls-join', name: 'Ann', email: 'ann@x.com' });
+  assert.deepEqual(Object.keys(props).filter(k => k.startsWith('LS_MAILS_')).map(k => props[k]), ['1']);
+  assert.equal(props['SP_MAILS_2020-01-02'], '3');
+  assert.equal(props.ATTENDEES_PASSPHRASE, 'pw');
 });
 
 test('leave: emailed link; confirming deletes the Members row (every copy of it)', () => {
@@ -83,6 +109,14 @@ test('names cannot become formulas or carry markup', () => {
   assert.doesNotMatch(w.log.sent[0].htmlBody, /<b>Org|HYPERLINK\("http/);
   w.post({ op: 'ls-confirm', token: w.tokenIn(w.log.sent[0]) });
   assert.equal(w.mem()[3][0][0], "'", 'still not a formula on Members');
+});
+
+test('a quoted name that Sheets hands back without its apostrophe is guarded again on Members', () => {
+  const w = world();
+  w.post({ op: 'ls-join', name: '=IMPORTDATA("http://x")', email: 'f@x.com' });
+  w.su()[1][S.Name] = w.su()[1][S.Name].replace(/^'/, '');   // what real Sheets returns from getValues()
+  w.post({ op: 'ls-confirm', token: w.tokenIn(w.log.sent[0]) });
+  assert.equal(w.mem()[3][0], "'=IMPORTDATA(\"http://x\")");
 });
 
 test('no repeat emails within 10 minutes; a later request sends a fresh link and the old one stops working', () => {

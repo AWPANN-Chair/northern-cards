@@ -56,3 +56,18 @@ test('helpers', () => {
   assert.ok(!gs.certEmailOk_('ann at city'));
   assert.ok(!gs.certEmailOk_(''));
 });
+
+test('a date typed as text (2026-12-17) stays that day, not the day before in Pacific time', () => {
+  const { gs } = load({});
+  assert.equal(gs.certDay_('2026-12-17'), '2026-12-17');
+  assert.equal(gs.certDay_('2026-12-17', 'yyyyMMdd'), '20261217');
+  assert.equal(gs.certNextId_('2026-12-17', []), 'NN-20261217-001');
+});
+
+test('replaceText is used only for text with no $ or backslash', () => {
+  const { gs } = load({});
+  const calls = [];
+  const sec = { replaceText: () => calls.push('replaceText'), findText: () => { calls.push('findText'); return null; } };
+  gs.certReplace_(sec, 'x', 'plain'); gs.certReplace_(sec, 'x', 'C:\\path'); gs.certReplace_(sec, 'x', '$5M');
+  assert.deepEqual(calls, ['replaceText', 'findText', 'findText']);
+});

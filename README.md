@@ -73,12 +73,12 @@ The last tab, **Attendees**, lists everyone registered for each upcoming event o
 
 The **Join the listserv** QR code and https://awpann-chair.github.io/northern-cards/join/ let people join or leave the listserv themselves. The list is the **APWA Members** Google Sheet (owned by APWANN.Chair, in the chapter's Drive), and the sign-up page edits it directly.
 
-- **Join:** people enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and only when they click it (within 7 days) is a row added to the **Members** tab (Name, E-mail Address). So no one can sign up someone else. An address already on Members gets "You are already on the list" on the page, and nothing is added or emailed.
+- **Join:** people enter name, email and (optionally) organization. They get an email from APWANN.Chair@gmail.com with a link, and only when they click it (within 7 days) is a row added to the **Members** tab (Name, E-mail Address). So no one can sign up someone else. An address already on Members gets the same "Check your email" answer on the page (so the page never reveals who is on the list), and an email saying it is already on the list; nothing is added.
 - **Leave:** the same page has **Leave the listserv**. They enter their address and confirm by the emailed link; then their row is deleted from **Members**. The page gives the same answer whether or not an address is on the list.
-- **Sign-ups tab** (in the APWA Members Sheet): a log of every request, with Pending / Done / Expired / Replaced, the times, and the organization people gave. Pending rows hold the confirmation links; leave the tab in place.
+- **Sign-ups tab** (in the APWA Members Sheet): a log of every request, with Pending / Done / Expired / Replaced / Already (a join for an address already on Members), the times, and the organization people gave. Pending rows hold the confirmation links; leave the tab in place.
 - **Sending to the list:** **Paste List** A2 holds every address for a Bcc line, as before. For List Sender, open **Members** and choose **File > Download > Microsoft Excel (.xlsx)**, then load that file (download it fresh each time).
 - **Adding or removing people by hand** (an email request, an old printed card): add or delete a row on **Members**, as before.
-- **Limits:** one email per address every 10 minutes, and at most 80 sign-up emails a day (Gmail allows a script 100 a day). A hidden form field quietly drops most bots.
+- **Limits:** one email per address every 10 minutes, and at most 80 sign-up emails a day (Gmail allows a script 100 a day). A hidden form field and a minimum time to fill the form quietly drop most bots.
 - **How it works:** the page posts to the check-in web app (`build/checkin.gs`, the APWA project's `Code.gs`), which opens the APWA Members Sheet by its ID (`MEMBERS_SHEET_ID` at the top of the listserv section). If the Sheet is ever replaced, change that ID and redeploy. The join page is made by `build/build.mjs` from `build/join.html`. Page visits, sent links and confirmations are counted in GoatCounter under `listserv/`.
 
 **Install (once), and after updating checkin.gs:** paste the new `build/checkin.gs` into `Code.gs` in the APWA project and save. Pick **setup** in the function list and click **Run**: allow the permissions Google asks for (sending email as APWANN.Chair, and the APWA Members Sheet). The log should say "Listserv: the APWA Members Sheet is reachable." Then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**.
@@ -92,7 +92,7 @@ The red **Sponsor a luncheon** QR code (cards and table tents) opens https://awp
 - **Table tents:** Confirmed, Paid and Thanked sponsors of a luncheon are printed on its tents within the hour (`build/sponsors.mjs` reads them with the board passphrase; only company names are published, in `sponsors.json`).
 - **Thank-you emails:** **APWA PDH > Draft sponsor thank-you emails** makes a Gmail draft for every **Paid** sponsor with an email, then marks it **Thanked**. The wording is on **PDH Settings** (Sponsor thank-you subject and message; `{{CONTACT_FIRST}}`, `{{COMPANY}}`, `{{LUNCHEON}}`, `{{SIGNER}}`, `{{SIGNER_TITLE}}`, `{{PROVIDER}}`). Nothing is sent.
 - **Newsletter:** the last luncheon's Paid and Thanked sponsors are thanked in the monthly newsletter.
-- **Limits:** one inquiry per address every 10 minutes and 30 sponsor emails a day; a hidden form field drops most bots.
+- **Limits:** one inquiry per address every 10 minutes and 30 sponsor emails a day; a hidden form field and a minimum fill time drop most bots.
 
 **Install, for sponsors and feedback (once, after updating checkin.gs):** signed in as the chapter account, create a blank Google Sheet named **Sponsors List** and share it with the sponsor contact as an editor (its ID, the long part of its link between `/d/` and `/edit`, goes in the three constants above). Then paste the new `build/checkin.gs` into `Code.gs` in the APWA project, run **setup** (it creates the Sponsors tab in the Sponsors List Sheet, and the Feedback and Feedback summary tabs in Luncheon Registration), then **Deploy > Manage deployments >** pencil **> Version: New version > Deploy**. Paste the new `build/certificates.gs` into the Sheet's own script for the thank-you menu item and the feedback link.
 
@@ -102,7 +102,7 @@ The teal **How was lunch?** QR code on the table tents, and a line at the end of
 
 - Responses go to the **Feedback** tab of the Luncheon Registration Sheet. **Feedback summary** shows, for each luncheon, the number of responses and the average ratings, newest first.
 - To leave the link out of certificate emails, set **Feedback link in email** to **No** on PDH Settings.
-- At most 300 responses a day are accepted; a hidden form field drops most bots. No email is sent.
+- At most 300 responses a day are accepted; a hidden form field and a minimum fill time drop most bots. No email is sent.
 
 ## Monthly newsletter
 

@@ -45,6 +45,19 @@ test('Check-ins header row put back above the data when deleted; first check-in 
   assert.deepEqual(ss.getSheetByName('Check-ins').rows[0], ['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']);
 });
 
+test('Square text cannot become a formula on Attendees or Check-ins (new rows and kept rows)', () => {
+  const kept = [1, 'Dec', 'Thu, Dec 17', '=HYPERLINK("x")', '', 1, 'Member', '', '', 'pat@x.com', '+17755550100', '', '', '', '', 'p1', 'EV1'];   // as Sheets returns a quoted cell
+  const { ss, gs } = setup({ Attendees: [RO_HEAD, kept], 'Check-ins': [['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']] });
+  gs.roster_([{ id: 'EV2', name: '@Jan', when: 'Thu, Jan 21', rows: [Object.assign(reg('a1', '=1+1', 'ann@x.com'), { extra: '-Bo', dietary: '+gf', buyer: '@me', phone: '+1 (775) 555-1234' })] }]);
+  const v = ss.getSheetByName('Attendees').rows;
+  assert.equal(v[1][3], '\'=HYPERLINK("x")'); assert.equal(v[1][10], "'+17755550100");
+  assert.deepEqual([v[2][1], v[2][3], v[2][4], v[2][7], v[2][8], v[2][10]], ["'@Jan", "'=1+1", "'-Bo", "'+gf", "'@me", "'+1 (775) 555-1234"]);
+  assert.equal(v[2][5], 1, 'numbers untouched');
+  gs.set_({ event: 'EV2', eventName: '=E', id: 'a1', name: '=N', in: true, by: '+B', at: new Date().toISOString() });
+  const c = ss.getSheetByName('Check-ins').rows[1];
+  assert.deepEqual([c[1], c[3], c[5]], ["'=E", "'=N", "'+B"]);
+});
+
 test('roster_ with no events listed keeps everything already there', () => {
   const past = [1, 'Dec', 'Thu, Dec 17', 'Pat', '', 1, 'Member', '', '', 'pat@x.com', '', '', 'Yes', 'Randy', '', 'p1', 'EV1'];
   const { ss, gs } = setup({ Attendees: [RO_HEAD, past], 'Check-ins': [['Event ID', 'Event', 'Attendee ID', 'Name', 'Checked in', 'By', 'At', 'Updated']] });

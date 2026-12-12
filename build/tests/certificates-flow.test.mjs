@@ -32,6 +32,15 @@ test('prepare: one row per checked-in person, re-running adds no duplicates', ()
   assert.equal(w.certs()[2][C.Topic], 'New title');
 });
 
+test('prepare: Square text that starts like a formula is written as text', () => {
+  const w = world();
+  w.gs.certPrepare({ ...form, eventName: '=Evil', topic: '+Topic', speaker: '@Jo' });
+  const r = w.certs()[1];
+  assert.deepEqual([r[C.Event], r[C.Topic], r[C.Speaker], r[C.Name]], ["'=Evil", "'+Topic", "'@Jo", 'Ann Lee']);
+  w.gs.certPrepare({ ...form, topic: '-Again' });
+  assert.equal(w.certs()[1][C.Topic], "'-Again", 'updated rows too');
+});
+
 test('prepare: issued rows are left alone; bad input is refused', () => {
   const w = world();
   w.gs.certPrepare(form);

@@ -85,7 +85,15 @@ function certFill_(text, map) {
   return String(text || '').replace(/\{\{([A-Z_]+)\}\}/g, function (m, k) { return Object.prototype.hasOwnProperty.call(map, k) ? String(map[k]) : m; });
 }
 
-function certDay_(d, fmt) { return Utilities.formatDate(certIsDate_(d) ? d : new Date(d), CERT_TZ, fmt || 'yyyy-MM-dd'); }
+// A date typed as text ("2026-12-17") is that day at local noon, like certPrepare writes; new Date() would read UTC midnight (the day before here).
+function certDate_(d) {
+  if (certIsDate_(d)) return d;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '').trim());
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], 12) : new Date(d);
+}
+function certDay_(d, fmt) { return Utilities.formatDate(certDate_(d), CERT_TZ, fmt || 'yyyy-MM-dd'); }
+// Text from Square (names, event, topic) written to the Sheet: a leading = + - @ would make it a formula.
+function certText_(x) { return typeof x === 'string' && /^[=+\-@]/.test(x) ? "'" + x : x; }
 
 // Certificate numbers: NN-YYYYMMDD-001, counting up per event date.
 function certNextId_(date, ids) {
@@ -217,7 +225,7 @@ function certIdOf_(s) { const m = /[-\w]{25,}/.exec(String(s || '')); return m ?
 function certRowObj_(r) {
   return {
     id: String(r[CERT_C['Cert ID']] || '').trim(), eventId: String(r[CERT_C['Event ID']] || ''), event: String(r[CERT_C['Event']] || ''),
-    date: certIsDate_(r[CERT_C['Date']]) ? r[CERT_C['Date']] : (r[CERT_C['Date']] ? new Date(r[CERT_C['Date']]) : null),
+    date: r[CERT_C['Date']] ? certDate_(r[CERT_C['Date']]) : null,
     name: String(r[CERT_C['Name']] || '').trim(), email: String(r[CERT_C['Email']] || '').trim(), pdh: r[CERT_C['PDH']],
     topic: String(r[CERT_C['Topic']] || '').trim(), speaker: String(r[CERT_C['Speaker']] || '').trim(), location: String(r[CERT_C['Location']] || '').trim(),
     status: String(r[CERT_C['Status']] || '').trim(),
@@ -453,16 +461,16 @@ function certPrepare(f) {
     // A blank email is filled from the latest Attendees tab (for example once the registration's email is found).
     const p = byId[String(v[i][CERT_C['Attendee ID']])];
     if (!String(v[i][CERT_C['Email']] || '').trim() && p && p.email) {
-      sh.getRange(i + 1, CERT_C['Email'] + 1).setValue(p.email);
+      sh.getRange(i + 1, CERT_C['Email'] + 1).setValue(certText_(p.email));
       if (/email/i.test(String(v[i][CERT_C['Note']] || ''))) sh.getRange(i + 1, CERT_C['Note'] + 1).setValue(p.note);
       emails++;
     }
     sh.getRange(i + 1, CERT_C['Date'] + 1).setValue(date);
-    sh.getRange(i + 1, CERT_C['PDH'] + 1, 1, 4).setValues([[pdh, topic, speaker, location]]);
+    sh.getRange(i + 1, CERT_C['PDH'] + 1, 1, 4).setValues([[pdh, topic, speaker, location].map(certText_)]);
     updated++;
   }
   const add = people.filter(function (p) { return !have[p.attendeeId]; }).map(function (p) {
-    return ['', f.eventId, f.eventName || '', date, p.name, p.email, pdh, topic, speaker, location, p.attendeeId, p.note, '', '', ''];
+    return ['', f.eventId, f.eventName || '', date, p.name, p.email, pdh, topic, speaker, location, p.attendeeId, p.note, '', '', ''].map(certText_);
   });
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, CERT_HEAD.length).setValues(add);
   const flagged = add.filter(function (r) { return r[CERT_C['Note']]; }).length;
@@ -702,10 +710,10 @@ function certPdf_(tplId, folder, row, map) {
   }
 }
 
-// replaceText keeps the template's styling, but may treat $ in the new text specially, so text with $
+// replaceText keeps the template's styling, but may treat $ and \ in the new text specially (Java replacement rules), so text with them
 // (for example "$5M bond program") is put in place character for character instead.
 function certReplace_(sec, pattern, value) {
-  if (value.indexOf('$') < 0) { sec.replaceText(pattern, value); return; }
+  if (!/[$\\]/.test(value)) { sec.replaceText(pattern, value); return; }
   for (let n = 0, r = sec.findText(pattern); r && n < 100; n++, r = sec.findText(pattern)) {
     const t = r.getElement().asText(), s = r.getStartOffset();
     t.insertText(r.getEndOffsetInclusive() + 1, value);
