@@ -50,6 +50,9 @@ const pick=past.find(e=>e.id===q.get('e'))||past[0];
 const fmt=s=>new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 const scale=(name,label,opt)=>'<label>'+label+(opt?' <span class="opt">(optional)</span>':'')+'</label><div class="rate" role="radiogroup" aria-label="'+esc(label)+'">'+
   [1,2,3,4,5].map(n=>'<label><input type="radio" name="'+name+'" value="'+n+'"><span>'+n+'</span></label>').join('')+'</div><div class="ends"><span>1 = poor</span><span>5 = excellent</span></div>';
+const T0={t:Date.now()};
+// The server drops posts made faster than a person fills a form (checkin.gs FORM_MIN_MS); el is how long the form was open.
+const human=async d=>{const w=2500-(Date.now()-T0.t);if(w>0)await new Promise(r=>setTimeout(r,w));d.el=Date.now()-T0.t;return d};
 function form(){
   v.innerHTML='<h1>How was the luncheon?</h1><p>One minute of feedback helps us plan better luncheons. Name and email are optional.</p><form id="f" novalidate>'+
   (past.length?'<label for="l">Luncheon</label><select id="l" name="eventId">'+past.map(e=>'<option value="'+esc(e.id)+'"'+(e===pick?' selected':'')+'>'+esc(e.name)+' · '+esc(fmt(e.date))+'</option>').join('')+'</select>':'')+
@@ -62,6 +65,7 @@ function form(){
   '<div class="hp" aria-hidden="true"><label for="w">Website</label><input id="w" name="website" tabindex="-1" autocomplete="off"></div>'+
   '<button id="b">Send feedback</button><p id="m"></p></form>';
   const f=document.getElementById('f'),b=document.getElementById('b'),m=document.getElementById('m');
+  T0.t=Date.now();
   f.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const x=Object.fromEntries(new FormData(f));
@@ -71,7 +75,7 @@ function form(){
     const e1=past.find(e=>e.id===x.eventId);x.eventName=e1?e1.name+' ('+fmt(e1.date)+')':'';
     b.disabled=true;m.className='';m.textContent='Sending…';
     try{
-      const r=await fetch(CK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({op:'fb-send'},x))}).then(r=>r.json());
+      const r=await fetch(CK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(await human(Object.assign({op:'fb-send'},x)))}).then(r=>r.json());
       if(r.ok){count('feedback/sent');v.innerHTML='<h1>Thank you!</h1><p class="msg">Your feedback was received. See you at the next luncheon.</p><p class="small"><a href="../register/">Register for the next luncheon</a></p>'}
       else{bad(r.error);b.disabled=false}
     }catch(_){m.className='msg err';m.innerHTML='Could not reach the server. Please try again, or email '+MAIL+'.';b.disabled=false}

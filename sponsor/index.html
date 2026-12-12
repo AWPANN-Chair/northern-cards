@@ -38,6 +38,9 @@ const MAIL='<a href="mailto:APWANN.Chair@gmail.com">APWANN.Chair@gmail.com</a>';
 const ERR={email:'That email address does not look right. Please check it.',name:'Please enter your name.',company:'Please enter your company or organization.',busy:'Too many inquiries today. Please try again tomorrow, or email '+MAIL+'.'};
 const now=Date.now();
 const upcoming=EVENTS.filter(e=>!e.end||Date.parse(e.end)>now);
+const T0={t:Date.now()};
+// The server drops posts made faster than a person fills a form (checkin.gs FORM_MIN_MS); el is how long the form was open.
+const human=async d=>{const w=2500-(Date.now()-T0.t);if(w>0)await new Promise(r=>setTimeout(r,w));d.el=Date.now()-T0.t;return d};
 function form(){
   v.innerHTML='<h1>Sponsor a luncheon</h1><p>Thank you for your interest in sponsoring an APWA Northern Nevada Branch monthly luncheon. Tell us a little about you and we will get back to you with details.</p>'+
   '<form id="f" novalidate>'+
@@ -51,6 +54,7 @@ function form(){
   '<div class="hp" aria-hidden="true"><label for="w">Website</label><input id="w" name="website" tabindex="-1" autocomplete="off"></div>'+
   '<button id="b">Send</button><p id="m"></p></form>';
   const f=document.getElementById('f'),b=document.getElementById('b'),m=document.getElementById('m');
+  T0.t=Date.now();
   f.addEventListener('submit',async ev=>{
     ev.preventDefault();
     const d=Object.fromEntries(new FormData(f));
@@ -62,7 +66,7 @@ function form(){
     d.eventName=ev1?ev1.name+(ev1.when?' ('+ev1.when+')':''):'';
     b.disabled=true;m.className='';m.textContent='Sending…';
     try{
-      const r=await fetch(CK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({op:'sp-inquire'},d))}).then(x=>x.json());
+      const r=await fetch(CK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(await human(Object.assign({op:'sp-inquire'},d)))}).then(x=>x.json());
       if(r.ok){count('sponsor/sent');v.innerHTML='<h1>Thank you!</h1><p class="msg">We received your sponsorship inquiry for <strong>'+esc(String(d.company).trim())+'</strong>. Someone from the APWA Northern Nevada Branch will reply to <strong>'+esc(String(d.email).trim())+'</strong> soon.</p><p class="small"><a href="../register/">Register for the next luncheon</a></p>'}
       else{bad(r.error in ERR?r.error:'x');if(!(r.error in ERR))m.innerHTML='Something went wrong. Please try again, or email '+MAIL+'.';b.disabled=false}
     }catch(_){m.className='msg err';m.innerHTML='Could not reach the server. Please try again, or email '+MAIL+'.';b.disabled=false}
